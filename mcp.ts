@@ -77,7 +77,7 @@ export const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        ...pathArg, planId: { type: "string" }, sessionId: { type: "string", description: "Your session id." }, tool: { type: "string", enum: ["claude", "codex", "dsh"] },
+        ...pathArg, planId: { type: "string" }, sessionId: { type: "string", description: "Your session id." }, tool: { type: "string", enum: ["claude", "codex", "dsh", "opencode"] },
         model: { type: "string", description: "The model you are running as, e.g. claude-opus-5-5. Recorded so the plan's history shows which model did the work." },
         account: { type: "string", description: "Optional: the name of your harness config directory (e.g. .claude or .claude-work), which tells a personal account from a work one." },
       },
@@ -106,7 +106,7 @@ export const TOOLS = [
         why: { type: "string", description: "Explainer: why it was done this way." },
         dropped: { type: "string", description: "Explainer: what was tried or considered and dropped." },
         remember: { type: "string", description: "Explainer: the one thing worth remembering." },
-        tool: { type: "string", enum: ["claude", "codex", "dsh"] },
+        tool: { type: "string", enum: ["claude", "codex", "dsh", "opencode"] },
         model: { type: "string" },
       },
       required: ["path", "planId", "sessionId", "outcome"],

@@ -23,7 +23,7 @@ import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-export const CLAIM_TOOLS = ["claude", "codex", "dsh"] as const;
+export const CLAIM_TOOLS = ["claude", "codex", "dsh", "opencode"] as const;
 export type ClaimTool = (typeof CLAIM_TOOLS)[number];
 export type ClaimEvent = "claim" | "heartbeat" | "release" | "done";
 export type ClaimState = "active" | "expired" | "released" | "done" | "stale-done";

@@ -68,6 +68,12 @@ describe("orchestration tools", () => {
     expect(JSON.parse((await call("pantry_next", {})).text).ready.map((p: { id: string }) => p.id)).toEqual(["alpha"]);
   });
 
+  test("an opencode session can claim and release like any other harness", async () => {
+    expect((await call("pantry_claim", { planId: "alpha", sessionId: "oc1", tool: "opencode" })).isError).toBe(false);
+    expect(JSON.parse((await call("pantry_claims", {})).text)[0].tool).toBe("opencode");
+    expect((await call("pantry_release", { planId: "alpha", sessionId: "oc1", outcome: "released" })).isError).toBe(false);
+  });
+
   test("a path in no project errors and writes nothing", async () => {
     const r = await handleRpc({ jsonrpc: "2.0", id: 10, method: "tools/call", params: { name: "pantry_claim", arguments: { path: "/nowhere", planId: "alpha", sessionId: "s", tool: "claude" } } }, reg2, deps2);
     expect((r?.result as { isError?: boolean }).isError).toBe(true);
