@@ -12,8 +12,8 @@
   "dependencies": {
     "@tjakoen/batch": "^0.3.0",
     "@tjakoen/crumb": "^0.1.10",
-    "@tjakoen/grain": "^0.1.45",
-    "@tjakoen/mill": "^0.4.3",
+    "@tjakoen/grain": "^0.1.49",
+    "@tjakoen/mill": "^0.4.4",
     "@tjakoen/proof": "^0.1.5",
     "tjakoen.github.io": "github:tjakoen/tjakoen.github.io#aa9334d"
   },
