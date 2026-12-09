@@ -538,8 +538,9 @@ export function createPantryHandler(opts: PantryOptions) {
   // "not one of mine" so the caller decides what that means: a 404 with the proxy off, and a pass to
   // the target with it on.
   const pantryRoutes = async (path: string, url: URL, req: Request, clientAddress: string | null): Promise<Response | null> => {
-    // --- the answer write-back (P2): the ONE channel an answer comes back on, and the only route in
-    // PANTRY that writes anything. Every bound on it is here, in one place, rather than spread across
+    // --- the answer write-back (P2): the one route that writes the answer log (PANTRY also writes claim
+    // files, plan cards and the theme choice, but none through a browser page except the hub's guarded
+    // routes). Every bound on it is here, in one place, rather than spread across
     // the handler: loopback socket, POST only, a body cap, a validated shape that must carry its own
     // question, and a path that comes from config and can never be named by the request. ---
     if (surfaces.decisions && path === "/answers" && req.method === "POST") {

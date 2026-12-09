@@ -7,18 +7,18 @@ const deps = { status: async (p: { name: string }) => ({ ...p, up: true }) };
 describe("hub MCP endpoint", () => {
   test("initialize advertises tools", async () => {
     const r = await handleRpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }, reg, deps);
-    expect((r?.result as { capabilities: object }).capabilities).toEqual({ tools: {} });
+    expect(((r as Record<string, unknown>).result as { capabilities: object }).capabilities).toEqual({ tools: {} });
   });
   test("notifications get no response", async () => {
     expect(await handleRpc({ jsonrpc: "2.0", method: "notifications/initialized" }, reg, deps)).toBeNull();
   });
   test("tools/list returns every tool", async () => {
     const r = await handleRpc({ jsonrpc: "2.0", id: 2, method: "tools/list" }, reg, deps);
-    expect((r?.result as { tools: unknown[] }).tools.length).toBe(TOOLS.length);
+    expect(((r as Record<string, unknown>).result as { tools: unknown[] }).tools.length).toBe(TOOLS.length);
   });
   test("a path outside every project is an error result, not a crash", async () => {
     const r = await handleRpc({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "pantry_orient", arguments: { path: "/elsewhere" } } }, reg, deps);
-    expect((r?.result as { isError?: boolean }).isError).toBe(true);
+    expect(((r as Record<string, unknown>).result as { isError?: boolean }).isError).toBe(true);
   });
   test("pantry_projects reports status", async () => {
     const r = await handleRpc({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "pantry_projects", arguments: {} } }, reg, deps);
@@ -26,7 +26,7 @@ describe("hub MCP endpoint", () => {
   });
   test("unknown method is a JSON-RPC error", async () => {
     const r = await handleRpc({ jsonrpc: "2.0", id: 5, method: "resources/list" }, reg, deps);
-    expect((r?.error as { code: number }).code).toBe(-32601);
+    expect(((r as Record<string, unknown>).error as { code: number }).code).toBe(-32601);
   });
 });
 
@@ -76,7 +76,7 @@ describe("orchestration tools", () => {
 
   test("a path in no project errors and writes nothing", async () => {
     const r = await handleRpc({ jsonrpc: "2.0", id: 10, method: "tools/call", params: { name: "pantry_claim", arguments: { path: "/nowhere", planId: "alpha", sessionId: "s", tool: "claude" } } }, reg2, deps2);
-    expect((r?.result as { isError?: boolean }).isError).toBe(true);
+    expect(((r as Record<string, unknown>).result as { isError?: boolean }).isError).toBe(true);
   });
 });
 
@@ -127,5 +127,44 @@ describe("unread answers reach a running agent", () => {
     expect(r.answers.map((a) => [a.id, a.forYourPlan])).toEqual([["a-2", true], ["a-1", false]]);
     expect((r as unknown as { answersNote: string }).answersNote).toContain("separate session");
     expect((r.answers[0] as unknown as { handoff: string }).handoff).toContain("pantry answers ack a-2");
+  });
+});
+
+describe("a release that carries half a card says so", () => {
+  const root = mkdtempSync(join(tmpdir(), "pantry-mcp-half-"));
+  const proj = join(root, "proj");
+  mkdirSync(join(proj, "plans"), { recursive: true });
+  writeFileSync(join(proj, "pantry.config.json"), JSON.stringify({ projectName: "proj", plansDir: "./plans" }));
+  for (const id of ["alpha", "beta"]) writeFileSync(join(proj, `plans/${id}.md`), `---\nid: ${id}\nstatus: todo\ntrack: t\ndepends: []\nowner: ai\n---\n\n# ${id}\n`);
+  const reg3 = { hubPort: 4400, projects: [{ name: "proj", path: proj, port: 4401 }] };
+  const deps3 = { status: async () => ({}), home: join(root, "home") };
+  const call = async (name: string, args: Record<string, unknown>) => {
+    const r = await handleRpc({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name, arguments: { path: proj, ...args } } }, reg3, deps3);
+    const res = (r as Record<string, unknown>).result as { content: { text: string }[]; isError?: boolean };
+    return { text: res.content[0].text, isError: !!res.isError };
+  };
+
+  test("done with changed but no why or remember names the missing fields", async () => {
+    await call("pantry_claim", { planId: "alpha", sessionId: "s1", tool: "claude" });
+    const r = await call("pantry_release", { planId: "alpha", sessionId: "s1", outcome: "done", changed: "x" });
+    expect(r.text).toContain("skipped: missing why, remember");
+    expect(r.text).toContain("why");
+    expect(r.text).toContain("remember");
+  });
+  test("released with stopped but no next names the missing field", async () => {
+    await call("pantry_claim", { planId: "beta", sessionId: "s2", tool: "claude" });
+    const r = await call("pantry_release", { planId: "beta", sessionId: "s2", outcome: "released", stopped: "x" });
+    expect(r.text).toContain("skipped: missing next");
+    expect(r.text).toContain("next");
+  });
+});
+
+describe("a corrupt owner config is reported, not swallowed", () => {
+  test("unreadAnswers says answers are unavailable", async () => {
+    const { unreadAnswers } = await import("./mcp.ts");
+    const root = mkdtempSync(join(tmpdir(), "pantry-ua-bad-"));
+    writeFileSync(join(root, "pantry.config.json"), "{ not json");
+    const r = await unreadAnswers(root, [], "p1");
+    expect(r.answersNote).toContain("answers unavailable");
   });
 });

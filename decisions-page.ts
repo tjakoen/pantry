@@ -211,7 +211,7 @@ export async function readBodyUpTo(req: Request, cap: number): Promise<Uint8Arra
 }
 
 /**
- * The write-back (P2). PANTRY's ONLY write, and every bound on it lives in this one function so the
+ * The write-back (P2). The only route that writes the answer log (claim files, plan cards and the theme choice are written elsewhere), and every bound on it lives in this one function so the
  * list can be read rather than reconstructed:
  *
  *   - **Loopback socket only.** Checked on the connection, never on a header, because Origin and

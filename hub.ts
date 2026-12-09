@@ -14,9 +14,11 @@
 // Paths in it are absolute paths on this machine.
 
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { PANTRY_PREFIX } from "./preview.ts";
+import { isLoopbackOrigin, refuseNonLoopbackBrowser } from "./loopback-guard.ts";
 
 export interface HubProject { name: string; path: string; port: number }
 /** sync: optional. A folder another tool keeps in sync across machines; see hub-sync.ts. */
@@ -200,6 +202,8 @@ export async function runHub(opts: { file?: string; cli?: string } = {}) {
       // that cannot follow a pantry:// link itself (the Claude pane). The hub listens on loopback
       // only, and the page must be root-relative, so this opens PANTRY and nothing else.
       if (url.pathname === "/launch" && req.method === "POST") {
+        const refused = refuseNonLoopbackBrowser(req);
+        if (refused) return refused;
         const name = url.searchParams.get("project") ?? undefined;
         if (name && !reg.projects.some((x) => x.name === name)) return new Response("No such project", { status: 404 });
         const { openPantry } = await import("./hub-ensure.ts");
@@ -207,7 +211,8 @@ export async function runHub(opts: { file?: string; cli?: string } = {}) {
         return Response.json(r);
       }
       if (url.pathname.startsWith("/open/")) {
-        const name = decodeURIComponent(url.pathname.slice("/open/".length));
+        let name: string;
+        try { name = decodeURIComponent(url.pathname.slice("/open/".length)); } catch { return new Response("Bad project name", { status: 400 }); }
         const p = reg.projects.find((x) => x.name === name);
         if (!p) return new Response("No such project", { status: 404 });
         // ?to=<path> lands on one page of the project, such as a plan. Root-relative paths only, so
@@ -236,21 +241,28 @@ export async function runHub(opts: { file?: string; cli?: string } = {}) {
             return res.ok ? await res.json() : null;
           } catch { return null; }
         };
-        const log = (dir: string) => {
-          const r = Bun.spawnSync(["git", "-C", dir, "log", `--since=${since}`, "--no-merges", "--pretty=%s"], { stdout: "pipe", stderr: "ignore", timeout: 5_000 });
-          return r.exitCode === 0 ? r.stdout.toString().split("\n").filter(Boolean) : [];
+        // Async, so building a report never stalls /health and /mcp while git runs for each project.
+        const log = async (dir: string): Promise<string[]> => {
+          try {
+            const proc = Bun.spawn(["git", "-C", dir, "log", `--since=${since}`, "--no-merges", "--pretty=%s"], { stdout: "pipe", stderr: "ignore" });
+            const timer = setTimeout(() => proc.kill(), 5_000);
+            const [out, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
+            clearTimeout(timer);
+            return code === 0 ? out.split("\n").filter(Boolean) : [];
+          } catch { return []; }
         };
         const queue = statuses.filter((s) => s.up);
         const inputs: import("./report.ts").ProjectInput[] = statuses.filter((s) => !s.up).map((s) => ({ name: s.name, path: s.path, url: s.url, brief: null, runs: null, log: [] }));
         const work = async () => {
-          for (let s = queue.shift(); s; s = queue.shift()) inputs.push({ name: s.name, path: s.path, url: s.url, brief: await read(s, "/brief.json"), runs: await read(s, "/runs.json"), log: log(s.path) });
+          for (let s = queue.shift(); s; s = queue.shift()) inputs.push({ name: s.name, path: s.path, url: s.url, brief: await read(s, "/brief.json"), runs: await read(s, "/runs.json"), log: await log(s.path) });
         };
         await Promise.all([work(), work(), work()]);
         const styleBase = statuses.find((s) => s.up)?.url.replace(/\/$/, "") ?? "";
         const { buildWhere, readCodexSessions, segmentsOf, projectOfCwd } = await import("./where.ts");
         const { parseLines, claimsFile } = await import("./orchestrator.ts");
         const pantryHome = process.env.PANTRY_HOME ?? join(homedir(), ".pantry");
-        const segs = segmentsOf(reg.projects.flatMap((p) => { try { return parseLines(readFileSync(claimsFile(pantryHome, p.name), "utf8")); } catch { return []; } }));
+        const claimLines = await Promise.all(reg.projects.map(async (p) => { try { return parseLines(await readFile(claimsFile(pantryHome, p.name), "utf8")); } catch { return []; } }));
+        const segs = segmentsOf(claimLines.flat());
         const sinceMs = Date.parse(since);
         const codex = readCodexSessions(join(homedir(), ".codex", "sessions"), sinceMs).filter((c) => projectOfCwd(c.cwd, reg.projects));
         const { gitFacts, latestReview, ownerFindings, reviewPrompt } = await import("./owner.ts");
@@ -278,7 +290,7 @@ export async function runHub(opts: { file?: string; cli?: string } = {}) {
       }
       if (url.pathname === "/theme.json") {
         const origin = req.headers.get("origin") ?? "";
-        const cors: Record<string, string> = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" } : {};
+        const cors: Record<string, string> = isLoopbackOrigin(origin) ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" } : {};
         const file = join(process.env.PANTRY_HOME ?? join(homedir(), ".pantry"), "theme.json");
         if (req.method === "POST") {
           if (!cors["Access-Control-Allow-Origin"] && origin) return new Response("origin not allowed", { status: 403 });
@@ -299,7 +311,7 @@ export async function runHub(opts: { file?: string; cli?: string } = {}) {
         const others = reg.sync ? (await import("./hub-sync.ts")).readOthers(reg.sync) : [];
         return Response.json(trayPayload(rows, others));
       }
-      if (url.pathname === "/" ) {
+      if (url.pathname === "/") {
         const { hubRows, hubHomePage } = await import("./hub-home.ts");
         const rows = await hubRows(await Promise.all(reg.projects.map(status)));
         const others = reg.sync ? (await import("./hub-sync.ts")).readOthers(reg.sync) : [];

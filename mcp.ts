@@ -18,6 +18,7 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { projectFor, type HubProject, type Registry } from "./hub.ts";
 import { PANTRY_PREFIX } from "./preview.ts";
+import { refuseNonLoopbackBrowser, requireJson } from "./loopback-guard.ts";
 import { homedir } from "node:os";
 import {
   claimPlan, claimsFile, foldClaims, listClaims, loadProjectWork, readClaims, readyPlans, ttlMs, updateClaim,
@@ -143,7 +144,9 @@ export async function unreadAnswerIds(projectPath: string): Promise<string[]> {
     const { loadPantryConfig } = await import("./config.ts");
     const { readAnswerLog, unacked } = await import("./answers.ts");
     return unacked(await readAnswerLog((await loadPantryConfig(projectPath)).answersLog)).map((a) => a.id);
-  } catch {
+  } catch (e) {
+    // Ids only feed a filter, so an empty list is safe here; the reply readers below say why.
+    console.warn(`[pantry] could not read answers for ${projectPath}: ${e instanceof Error ? e.message : String(e)}`);
     return [];
   }
 }
@@ -165,8 +168,12 @@ export async function unreadAnswers(projectPath: string, decisions: { id: string
       handoff: answerHandoff(a),
     })).sort((x, y) => Number(y.forYourPlan) - Number(x.forYourPlan));
     return { answers: rows, answersNote: `The owner answered these. ${ANSWER_ROUTING}` };
-  } catch {
-    return {};
+  } catch (e) {
+    // An empty reply would read as "the owner has not answered", the one thing this reply exists to
+    // tell apart from "the answers could not be read".
+    const message = e instanceof Error ? e.message : String(e);
+    console.warn(`[pantry] could not read answers for ${projectPath}: ${message}`);
+    return { answersNote: `answers unavailable: ${message}` };
   }
 }
 
@@ -219,7 +226,7 @@ export async function callTool(name: string, args: Json, reg: Registry, deps: {
     const body = await fetchSurface(p, `/${surface}.json`);
     return body ? text(body) : text(`${p.name} did not serve /${surface}.json (surface off, or PANTRY not answering).`, true);
   }
-  if (name.startsWith("pantry_") && ["pantry_next", "pantry_claim", "pantry_heartbeat", "pantry_release", "pantry_claims"].includes(name)) {
+  if (["pantry_next", "pantry_claim", "pantry_heartbeat", "pantry_release", "pantry_claims"].includes(name)) {
     const home = deps.home ?? process.env.PANTRY_HOME ?? join(homedir(), ".pantry");
     const file = claimsFile(home, p.name);
     const { plans, decisions } = await loadProjectWork(p.path);
@@ -252,6 +259,14 @@ export async function callTool(name: string, args: Json, reg: Registry, deps: {
     const released = await updateClaim(ctx, str("planId"), str("sessionId"), outcome === "done" ? "done" : "release", outcome === "released" ? str("reason") || undefined : undefined);
     // The card is written only after the claim check passes, so a session can leave one only on a
     // plan it held, and only into that plan's own file.
+    // A card needs all of its required fields. When some are given and some are not, the reply says
+    // which, instead of replying like a success with nothing written.
+    const missing = (need: string[]) => need.filter((k) => !str(k));
+    const partial = (any: string[], need: string[]) => any.some((k) => str(k)) && missing(need).length > 0 ? missing(need) : [];
+    const lacksExplainer = outcome === "done" ? partial(["changed", "why", "dropped", "remember", "topic"], ["changed", "why", "remember"]) : [];
+    const lacksCard = outcome === "released" ? partial(["stopped", "next", "waitingOn", "resumeAt"], ["stopped", "next"]) : [];
+    if (released.ok && lacksExplainer.length) return text(JSON.stringify({ ...(released.value as object), explainer: `skipped: missing ${lacksExplainer.join(", ")}` }, null, 2));
+    if (released.ok && lacksCard.length) return text(JSON.stringify({ ...(released.value as object), card: `skipped: missing ${lacksCard.join(", ")}` }, null, 2));
     if (released.ok && outcome === "done" && str("changed") && str("why") && str("remember")) {
       const plan = plans.find((x) => x.id === str("planId"));
       if (plan?.file) {
@@ -311,14 +326,30 @@ export async function handleRpc(msg: Json, reg: Registry, deps: Parameters<typeo
 export async function handleMcpRequest(req: Request, reg: Registry, deps: Parameters<typeof callTool>[3]): Promise<Response> {
   if (req.method === "GET") return new Response("This endpoint does not offer a server-sent event stream.", { status: 405, headers: { Allow: "POST" } });
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
+  // A browser page can reach this route, and the tools behind it write claim and plan files and spawn
+  // a process, so refuse a foreign page before reading the body.
+  const refused = refuseNonLoopbackBrowser(req) ?? requireJson(req);
+  if (refused) return refused;
   let body: unknown;
   try { body = await req.json(); } catch {
     return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { status: 400 });
   }
+  const invalid = () => Response.json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } }, { status: 400 });
+  const isMsg = (m: unknown): m is Json => typeof m === "object" && m !== null && !Array.isArray(m);
+  // handleRpc answers a thrown tool as a JSON-RPC error, so one bad call never becomes a bare 500.
+  const safe = async (m: Json): Promise<Json | null> => {
+    try { return await handleRpc(m, reg, deps); } catch (e) {
+      return { jsonrpc: "2.0", id: m.id ?? null, error: { code: -32603, message: e instanceof Error ? e.message : String(e) } };
+    }
+  };
   if (Array.isArray(body)) {
-    const out = (await Promise.all(body.map((m) => handleRpc(m as Json, reg, deps)))).filter(Boolean);
+    if (!body.length || !body.every(isMsg)) return invalid();
+    // In order, one at a time: two claims in one batch must not race each other's answer reads.
+    const out: Json[] = [];
+    for (const m of body) { const r = await safe(m); if (r) out.push(r); }
     return out.length ? Response.json(out) : new Response(null, { status: 202 });
   }
-  const res = await handleRpc(body as Json, reg, deps);
+  if (!isMsg(body)) return invalid();
+  const res = await safe(body);
   return res ? Response.json(res) : new Response(null, { status: 202 });
 }
