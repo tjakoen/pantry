@@ -394,12 +394,26 @@ async function hasE2eSuite(cwd: string): Promise<boolean> {
   return false;
 }
 
-/**
- * Run the mechanical-tier checks against the host at `cwd`. Pure reads + stats; no model, no writes.
- * Deterministic when `now` is injected. Returns a report whose `ok` is false only on an error-severity
- * failure, so the CLI can exit nonzero on a broken kit while still surfacing what's merely due.
- */
-export async function runDoctor(opts: DoctorOptions = {}): Promise<DoctorReport> {
+/** What every check reads: the options, resolved once, so no check re-derives a default. */
+interface CheckContext {
+  opts: DoctorOptions;
+  cwd: string;
+  now: Date;
+  config: ResolvedPantryConfig;
+  git: GitRunner;
+  runsPayload: RunsPayload;
+  auditMaxAgeDays: number;
+  graphMaxAgeDays: number;
+  auditActivityCommits: number;
+  auditActivityPlansClosed: number;
+  runDrift: boolean;
+  runDeps: boolean;
+  runSkills: boolean;
+  runSymbols: boolean;
+  runContext: boolean;
+}
+
+async function checkContext(opts: DoctorOptions): Promise<CheckContext> {
   const cwd = opts.cwd ?? process.cwd();
   const now = opts.now ?? new Date();
   const auditMaxAgeDays = opts.auditMaxAgeDays ?? 30;
@@ -414,12 +428,21 @@ export async function runDoctor(opts: DoctorOptions = {}): Promise<DoctorReport>
   const runContext = opts.runContext ?? true;
   const git = opts.gitRunner ?? defaultGitRunner;
 
-  const checks: DoctorCheck[] = [];
-
   // Built once, up front, and read by two checks below (audit-freshness's activity signal, and the
   // run-ledger evidence check further down) — a run report is either "written since the audit" or it
   // isn't, and both consumers should read the same list rather than each re-parsing the runs dir.
   const runsPayload = await buildRunsPayload(config, now.toISOString());
+
+  return {
+    opts, cwd, now, config, git, runsPayload,
+    auditMaxAgeDays, graphMaxAgeDays, auditActivityCommits, auditActivityPlansClosed,
+    runDrift, runDeps, runSkills, runSymbols, runContext,
+  };
+}
+
+function checkClaudeMd(ctx: CheckContext): DoctorCheck[] {
+  const { cwd } = ctx;
+  const checks: DoctorCheck[] = [];
 
   // ── Kit compliance ────────────────────────────────────────────────────────
   const claudeMd = existsSync(join(cwd, "CLAUDE.md"));
@@ -430,6 +453,12 @@ export async function runDoctor(opts: DoctorOptions = {}): Promise<DoctorReport>
     label: "CLAUDE.md present",
     detail: claudeMd ? "found" : "missing — the cold-start front door (LOOP.md §3)",
   });
+  return checks;
+}
+
+async function checkContextBudget(ctx: CheckContext): Promise<DoctorCheck[]> {
+  const { cwd, opts, config, runContext } = ctx;
+  const checks: DoctorCheck[] = [];
 
   // What a session pays before it does any work. This is a WARN and never an error: a heavy front
   // door is due work, not a broken kit, and the one thing that would guarantee it gets muted is
@@ -488,6 +517,12 @@ export async function runDoctor(opts: DoctorOptions = {}): Promise<DoctorReport>
       }
     }
   }
+  return checks;
+}
+
+async function checkWorktreeIsolation(ctx: CheckContext): Promise<DoctorCheck[]> {
+  const { cwd, opts, now, git } = ctx;
+  const checks: DoctorCheck[] = [];
 
   // Worktree isolation, which LOOP states as one branch, one worktree, one run and which nothing
   // measured until now (gap 1 of the portfolio's plans/loop-practice-gaps.md). The unit is per
@@ -524,6 +559,12 @@ export async function runDoctor(opts: DoctorOptions = {}): Promise<DoctorReport>
       });
     }
   }
+  return checks;
+}
+
+async function checkAgentsSymlink(ctx: CheckContext): Promise<DoctorCheck[]> {
+  const { cwd } = ctx;
+  const checks: DoctorCheck[] = [];
 
   // AGENTS.md must be a SYMLINK to CLAUDE.md — a real copy drifts.
   const agentsPath = join(cwd, "AGENTS.md");
@@ -556,6 +597,12 @@ export async function runDoctor(opts: DoctorOptions = {}): Promise<DoctorReport>
     }
   }
   checks.push({ id: "agents-symlink", severity: "error", ok: agentsOk, label: "AGENTS.md symlink", detail: agentsDetail });
+  return checks;
+}
+
+async function checkForkedStandards(ctx: CheckContext): Promise<DoctorCheck[]> {
+  const { cwd, config } = ctx;
+  const checks: DoctorCheck[] = [];
 
   // No forked standards — the home repo opts out (it legitimately holds the canon).
   if (config.standardsSource === "canon") {
@@ -595,6 +642,12 @@ export async function runDoctor(opts: DoctorOptions = {}): Promise<DoctorReport>
       detail: forked.length === 0 ? "none — standards referenced by URL" : `forked: ${forked.join(", ")} — reference by URL (LOOP.md §3)`,
     });
   }
+  return checks;
+}
+
+function checkContract(ctx: CheckContext): DoctorCheck[] {
+  const { cwd, opts, config } = ctx;
+  const checks: DoctorCheck[] = [];
 
   // plans/ present (the board's source, the cockpit's whole point).
   const plansOk = existsSync(config.plansDir);
@@ -619,6 +672,12 @@ export async function runDoctor(opts: DoctorOptions = {}): Promise<DoctorReport>
     label: "pantry.config present",
     detail: configOk ? "found" : "none — run pantry init (defaults still apply)",
   });
+  return checks;
+}
+
+async function checkAuditFreshness(ctx: CheckContext): Promise<DoctorCheck[]> {
+  const { cwd, now, config, git, runsPayload, auditMaxAgeDays, auditActivityCommits, auditActivityPlansClosed } = ctx;
+  const checks: DoctorCheck[] = [];
 
   // ── Staleness (the heartbeat's whole point: what's due) ───────────────────
   //
@@ -680,6 +739,12 @@ export async function runDoctor(opts: DoctorOptions = {}): Promise<DoctorReport>
       });
     }
   }
+  return checks;
+}
+
+async function checkGraphFreshness(ctx: CheckContext): Promise<DoctorCheck[]> {
+  const { cwd, now, config, git, graphMaxAgeDays } = ctx;
+  const checks: DoctorCheck[] = [];
 
   // graphify-out freshness (the mindmap's brain; regenerable, host-local).
   //
@@ -752,6 +817,12 @@ export async function runDoctor(opts: DoctorOptions = {}): Promise<DoctorReport>
       }
     }
   }
+  return checks;
+}
+
+async function checkE2ePresence(ctx: CheckContext): Promise<DoctorCheck[]> {
+  const { cwd } = ctx;
+  const checks: DoctorCheck[] = [];
 
   // e2e suite present (needed for the mechanical gate).
   const e2e = await hasE2eSuite(cwd);
@@ -762,6 +833,12 @@ export async function runDoctor(opts: DoctorOptions = {}): Promise<DoctorReport>
     label: "e2e suite present",
     detail: e2e ? "found" : "no e2e suite — the mechanical gate can't run end-to-end",
   });
+  return checks;
+}
+
+function checkLocalHooks(ctx: CheckContext): DoctorCheck[] {
+  const { cwd } = ctx;
+  const checks: DoctorCheck[] = [];
 
   // ── Hook drift: a local copy of something the machine level now owns ─────────
   // The precondition the 2026-08-13 loop audit put on moving the turn-end gate up to ~/.claude. The
@@ -812,6 +889,12 @@ export async function runDoctor(opts: DoctorOptions = {}): Promise<DoctorReport>
       detail: `hook-drift check skipped: ${err instanceof Error ? err.message : String(err)}`,
     });
   }
+  return checks;
+}
+
+async function checkDocDrift(ctx: CheckContext): Promise<DoctorCheck[]> {
+  const { cwd, runDrift } = ctx;
+  const checks: DoctorCheck[] = [];
 
   // ── Drift (fold the existing lint in, so doctor is the single CI entry point) ──
   if (runDrift) {
@@ -834,6 +917,12 @@ export async function runDoctor(opts: DoctorOptions = {}): Promise<DoctorReport>
       });
     }
   }
+  return checks;
+}
+
+async function checkSymbolDrift(ctx: CheckContext): Promise<DoctorCheck[]> {
+  const { cwd, config, runSymbols } = ctx;
+  const checks: DoctorCheck[] = [];
 
   // ── Symbol drift (S4) ────────────────────────────────────────────────────
   // Info, never warn: measured at 56% precision on the portfolio (drift.ts documents the run), which
@@ -863,6 +952,12 @@ export async function runDoctor(opts: DoctorOptions = {}): Promise<DoctorReport>
       });
     }
   }
+  return checks;
+}
+
+async function checkLayerPins(ctx: CheckContext): Promise<DoctorCheck[]> {
+  const { cwd, opts, runDeps } = ctx;
+  const checks: DoctorCheck[] = [];
 
   // ── Layer-pin drift (the umbrella control-plane surface: is the stack pinned to what's on disk?) ──
   // A warn, never an error: a lagging pin is a chore that's due, not a broken kit (LOOP.md §2). Only
@@ -890,6 +985,13 @@ export async function runDoctor(opts: DoctorOptions = {}): Promise<DoctorReport>
       checks.push({ id: "deps-drift", severity: "info", ok: true, label: "layer pins", detail: `deps check skipped: ${err instanceof Error ? err.message : String(err)}` });
     }
   }
+  return checks;
+}
+
+async function checkSkills(ctx: CheckContext): Promise<DoctorCheck[]> {
+  const { cwd, opts, config, runSkills } = ctx;
+  const claudeMd = existsSync(join(cwd, "CLAUDE.md"));
+  const checks: DoctorCheck[] = [];
 
   // ── Skills freshness (S2: a standard the harness never lists is a standard that never fires) ──
   // Warn, never error: an out-of-date mount is one `pantry skills sync` away, and a repo that has
@@ -933,6 +1035,12 @@ export async function runDoctor(opts: DoctorOptions = {}): Promise<DoctorReport>
       checks.push({ id: "skills-freshness", severity: "info", ok: true, label: "skills mounted", detail: `skills check skipped: ${err instanceof Error ? err.message : String(err)}` });
     }
   }
+  return checks;
+}
+
+function checkRunLedger(ctx: CheckContext): DoctorCheck[] {
+  const { config, runsPayload } = ctx;
+  const checks: DoctorCheck[] = [];
 
   // ── Run-ledger evidence (11c: LOOP.md §9 made checkable) ─────────────────
   // Warn, never error: a report missing its diffstat is a report to finish, not a broken kit, and the
@@ -970,6 +1078,138 @@ export async function runDoctor(opts: DoctorOptions = {}): Promise<DoctorReport>
   } catch (err) {
     checks.push({ id: "run-report-evidence", severity: "info", ok: true, label: "run ledger", detail: `run-ledger check skipped: ${err instanceof Error ? err.message : String(err)}` });
   }
+  return checks;
+}
+
+type HygieneState = Awaited<ReturnType<typeof readHygieneState>>;
+const UNMEASURABLE = "not a git repo, or git could not answer — nothing measured";
+
+function remoteRows(h: HygieneState): DoctorCheck[] {
+  const checks: DoctorCheck[] = [];
+
+  // no-remote: info in BOTH directions, so it can never read as a failure.
+  checks.push({
+    id: "no-remote",
+    severity: "info",
+    ok: true,
+    label: "remote configured",
+    detail: !h.isRepo
+      ? UNMEASURABLE
+      : h.remotes.length === 0
+        ? "no remote — this repo is local only, which is a deliberate state in some repos and never a failure here"
+        : h.upstream
+          ? `${h.remotes.join(", ")}, this branch tracks ${h.upstream}`
+          : `${h.remotes.join(", ")}, but this branch has no upstream — push it once to set one`,
+  });
+  return checks;
+}
+
+function uncommittedRows(h: HygieneState, t: HygieneThresholds, now: Date): DoctorCheck[] {
+  const checks: DoctorCheck[] = [];
+
+  // uncommitted-age: the oldest dirty path, by mtime. See hygiene.ts's oldestDirty for what that
+  // age is and is not — it is a floor, so this under-reports and cannot cry wolf.
+  if (!h.isRepo) {
+    checks.push({ id: "uncommitted-age", severity: "info", ok: true, label: "uncommitted work", detail: UNMEASURABLE });
+  } else if (!h.oldestDirty) {
+    checks.push({
+      id: "uncommitted-age",
+      severity: "warn",
+      ok: true,
+      label: "uncommitted work",
+      detail: h.dirty.length === 0 ? "working tree clean" : `${plural(h.dirty.length, "dirty path")}, none with a readable age`,
+    });
+  } else {
+    const age = daysBetween(now, h.oldestDirty.at);
+    const set = isSet(t.uncommittedMaxAgeDays);
+    const over = set && age > t.uncommittedMaxAgeDays;
+    const where = `oldest is ${h.oldestDirty.path}, ${plural(age, "day")} old`;
+    checks.push({
+      id: "uncommitted-age",
+      severity: set ? "warn" : "info",
+      ok: !over,
+      label: "uncommitted work",
+      detail: `${plural(h.dirty.length, "dirty path")}, ${where}` +
+        (over
+          ? ` — over ${t.uncommittedMaxAgeDays}d, commit it or name it as deliberately dirty in the run report (LOOP.md §9)`
+          : set ? "" : " (no line set: hygiene.uncommittedMaxAgeDays)"),
+    });
+  }
+  return checks;
+}
+
+function unpushedRows(h: HygieneState, t: HygieneThresholds, now: Date): DoctorCheck[] {
+  const checks: DoctorCheck[] = [];
+
+  // unpushed-age: ahead by too many commits, or ahead for too long. Either one alone is a pile-up.
+  if (!h.isRepo) {
+    checks.push({ id: "unpushed-age", severity: "info", ok: true, label: "unpushed work", detail: UNMEASURABLE });
+  } else if (h.remotes.length === 0) {
+    checks.push({ id: "unpushed-age", severity: "info", ok: true, label: "unpushed work", detail: "no remote — nothing to be ahead of" });
+  } else if (!h.upstream) {
+    // A branch that has never been pushed has no baseline to count against, and counting its whole
+    // history as unpushed would report a number that is technically true and useless.
+    checks.push({ id: "unpushed-age", severity: "info", ok: true, label: "unpushed work", detail: "this branch has no upstream — push it once to make this measurable" });
+  } else if (h.unpushedCount === 0) {
+    checks.push({ id: "unpushed-age", severity: "warn", ok: true, label: "unpushed work", detail: `up to date with ${h.upstream}` });
+  } else {
+    const age = h.oldestUnpushed ? daysBetween(now, h.oldestUnpushed) : null;
+    // Commits use >= (the Nth commit is the one that crosses), age uses > (a change is not "over
+    // five days old" on its fifth day). Both said out loud because a boundary nobody wrote down is
+    // a boundary two readers disagree about.
+    const byCount = isSet(t.unpushedMaxCommits) && h.unpushedCount >= t.unpushedMaxCommits;
+    const byAge = isSet(t.unpushedMaxAgeDays) && age !== null && age > t.unpushedMaxAgeDays;
+    const anySet = isSet(t.unpushedMaxCommits) || isSet(t.unpushedMaxAgeDays);
+    const head = `${plural(h.unpushedCount, "commit")} ahead of ${h.upstream}` + (age === null ? "" : `, oldest ${plural(age, "day")} old`);
+    const why = [byCount ? `over ${t.unpushedMaxCommits} commits` : null, byAge ? `over ${t.unpushedMaxAgeDays}d` : null].filter(Boolean).join(" and ");
+    checks.push({
+      id: "unpushed-age",
+      severity: anySet ? "warn" : "info",
+      ok: !(byCount || byAge),
+      label: "unpushed work",
+      detail: head + (byCount || byAge ? ` — ${why}, push or say in the run report why not` : anySet ? "" : " (no line set: hygiene.unpushedMaxCommits, hygiene.unpushedMaxAgeDays)"),
+    });
+  }
+  return checks;
+}
+
+async function runReportRows(h: HygieneState, t: HygieneThresholds, ctx: CheckContext): Promise<DoctorCheck[]> {
+  const { cwd, git, config, runsPayload } = ctx;
+  const checks: DoctorCheck[] = [];
+
+  // run-report-presence: commits with no ledger entry behind them (LOOP.md §4a). Measured from the
+  // newest DATED report, so it scales with work rather than with the calendar. A repo with no runs
+  // dir is silent, exactly as run-report-evidence above is: the convention is opt-in per host.
+  const newestRunDate = runsPayload.available ? (runsPayload.runs.find((r) => !!r.date)?.date ?? null) : null;
+  if (!runsPayload.available) {
+    checks.push({ id: "run-report-presence", severity: "info", ok: true, label: "run reports keeping up", detail: `no runs dir — a run closes with a report at ${config.runsDir} (LOOP.md §4a)` });
+  } else if (!h.isRepo) {
+    checks.push({ id: "run-report-presence", severity: "info", ok: true, label: "run reports keeping up", detail: UNMEASURABLE });
+  } else {
+    const since = await commitsSince(cwd, git, newestRunDate);
+    const set = isSet(t.runReportMaxCommits);
+    if (since === null) {
+      checks.push({ id: "run-report-presence", severity: "info", ok: true, label: "run reports keeping up", detail: "commit count since the last report unmeasurable (no git history)" });
+    } else {
+      const over = set && since >= t.runReportMaxCommits;
+      const head = newestRunDate
+        ? `${plural(since, "commit")} since the newest run report (${newestRunDate})`
+        : `${plural(since, "commit")} and no dated run report`;
+      checks.push({
+        id: "run-report-presence",
+        severity: set ? "warn" : "info",
+        ok: !over,
+        label: "run reports keeping up",
+        detail: head + (over ? ` — over ${t.runReportMaxCommits}, close a run with a report` : set ? "" : " (no line set: hygiene.runReportMaxCommits)"),
+      });
+    }
+  }
+  return checks;
+}
+
+async function checkLoopHygiene(ctx: CheckContext): Promise<DoctorCheck[]> {
+  const { cwd, opts, now, config, git } = ctx;
+  const checks: DoctorCheck[] = [];
 
   // ── Loop hygiene: work that is finished, green, and still sitting (S3a) ──
   //
@@ -989,112 +1229,19 @@ export async function runDoctor(opts: DoctorOptions = {}): Promise<DoctorReport>
   try {
     const t: HygieneThresholds = { ...config.hygiene, ...opts.hygiene };
     const h = await readHygieneState(cwd, git);
-    const unmeasurable = "not a git repo, or git could not answer — nothing measured";
-
-    // no-remote: info in BOTH directions, so it can never read as a failure.
-    checks.push({
-      id: "no-remote",
-      severity: "info",
-      ok: true,
-      label: "remote configured",
-      detail: !h.isRepo
-        ? unmeasurable
-        : h.remotes.length === 0
-          ? "no remote — this repo is local only, which is a deliberate state in some repos and never a failure here"
-          : h.upstream
-            ? `${h.remotes.join(", ")}, this branch tracks ${h.upstream}`
-            : `${h.remotes.join(", ")}, but this branch has no upstream — push it once to set one`,
-    });
-
-    // uncommitted-age: the oldest dirty path, by mtime. See hygiene.ts's oldestDirty for what that
-    // age is and is not — it is a floor, so this under-reports and cannot cry wolf.
-    if (!h.isRepo) {
-      checks.push({ id: "uncommitted-age", severity: "info", ok: true, label: "uncommitted work", detail: unmeasurable });
-    } else if (!h.oldestDirty) {
-      checks.push({
-        id: "uncommitted-age",
-        severity: "warn",
-        ok: true,
-        label: "uncommitted work",
-        detail: h.dirty.length === 0 ? "working tree clean" : `${plural(h.dirty.length, "dirty path")}, none with a readable age`,
-      });
-    } else {
-      const age = daysBetween(now, h.oldestDirty.at);
-      const set = isSet(t.uncommittedMaxAgeDays);
-      const over = set && age > t.uncommittedMaxAgeDays;
-      const where = `oldest is ${h.oldestDirty.path}, ${plural(age, "day")} old`;
-      checks.push({
-        id: "uncommitted-age",
-        severity: set ? "warn" : "info",
-        ok: !over,
-        label: "uncommitted work",
-        detail: `${plural(h.dirty.length, "dirty path")}, ${where}` +
-          (over
-            ? ` — over ${t.uncommittedMaxAgeDays}d, commit it or name it as deliberately dirty in the run report (LOOP.md §9)`
-            : set ? "" : " (no line set: hygiene.uncommittedMaxAgeDays)"),
-      });
-    }
-
-    // unpushed-age: ahead by too many commits, or ahead for too long. Either one alone is a pile-up.
-    if (!h.isRepo) {
-      checks.push({ id: "unpushed-age", severity: "info", ok: true, label: "unpushed work", detail: unmeasurable });
-    } else if (h.remotes.length === 0) {
-      checks.push({ id: "unpushed-age", severity: "info", ok: true, label: "unpushed work", detail: "no remote — nothing to be ahead of" });
-    } else if (!h.upstream) {
-      // A branch that has never been pushed has no baseline to count against, and counting its whole
-      // history as unpushed would report a number that is technically true and useless.
-      checks.push({ id: "unpushed-age", severity: "info", ok: true, label: "unpushed work", detail: "this branch has no upstream — push it once to make this measurable" });
-    } else if (h.unpushedCount === 0) {
-      checks.push({ id: "unpushed-age", severity: "warn", ok: true, label: "unpushed work", detail: `up to date with ${h.upstream}` });
-    } else {
-      const age = h.oldestUnpushed ? daysBetween(now, h.oldestUnpushed) : null;
-      // Commits use >= (the Nth commit is the one that crosses), age uses > (a change is not "over
-      // five days old" on its fifth day). Both said out loud because a boundary nobody wrote down is
-      // a boundary two readers disagree about.
-      const byCount = isSet(t.unpushedMaxCommits) && h.unpushedCount >= t.unpushedMaxCommits;
-      const byAge = isSet(t.unpushedMaxAgeDays) && age !== null && age > t.unpushedMaxAgeDays;
-      const anySet = isSet(t.unpushedMaxCommits) || isSet(t.unpushedMaxAgeDays);
-      const head = `${plural(h.unpushedCount, "commit")} ahead of ${h.upstream}` + (age === null ? "" : `, oldest ${plural(age, "day")} old`);
-      const why = [byCount ? `over ${t.unpushedMaxCommits} commits` : null, byAge ? `over ${t.unpushedMaxAgeDays}d` : null].filter(Boolean).join(" and ");
-      checks.push({
-        id: "unpushed-age",
-        severity: anySet ? "warn" : "info",
-        ok: !(byCount || byAge),
-        label: "unpushed work",
-        detail: head + (byCount || byAge ? ` — ${why}, push or say in the run report why not` : anySet ? "" : " (no line set: hygiene.unpushedMaxCommits, hygiene.unpushedMaxAgeDays)"),
-      });
-    }
-
-    // run-report-presence: commits with no ledger entry behind them (LOOP.md §4a). Measured from the
-    // newest DATED report, so it scales with work rather than with the calendar. A repo with no runs
-    // dir is silent, exactly as run-report-evidence above is: the convention is opt-in per host.
-    const newestRunDate = runsPayload.available ? (runsPayload.runs.find((r) => !!r.date)?.date ?? null) : null;
-    if (!runsPayload.available) {
-      checks.push({ id: "run-report-presence", severity: "info", ok: true, label: "run reports keeping up", detail: `no runs dir — a run closes with a report at ${config.runsDir} (LOOP.md §4a)` });
-    } else if (!h.isRepo) {
-      checks.push({ id: "run-report-presence", severity: "info", ok: true, label: "run reports keeping up", detail: unmeasurable });
-    } else {
-      const since = await commitsSince(cwd, git, newestRunDate);
-      const set = isSet(t.runReportMaxCommits);
-      if (since === null) {
-        checks.push({ id: "run-report-presence", severity: "info", ok: true, label: "run reports keeping up", detail: "commit count since the last report unmeasurable (no git history)" });
-      } else {
-        const over = set && since >= t.runReportMaxCommits;
-        const head = newestRunDate
-          ? `${plural(since, "commit")} since the newest run report (${newestRunDate})`
-          : `${plural(since, "commit")} and no dated run report`;
-        checks.push({
-          id: "run-report-presence",
-          severity: set ? "warn" : "info",
-          ok: !over,
-          label: "run reports keeping up",
-          detail: head + (over ? ` — over ${t.runReportMaxCommits}, close a run with a report` : set ? "" : " (no line set: hygiene.runReportMaxCommits)"),
-        });
-      }
-    }
+    checks.push(...remoteRows(h));
+    checks.push(...uncommittedRows(h, t, now));
+    checks.push(...unpushedRows(h, t, now));
+    checks.push(...(await runReportRows(h, t, ctx)));
   } catch (err) {
     checks.push({ id: "loop-hygiene", severity: "info", ok: true, label: "loop hygiene", detail: `hygiene checks skipped: ${err instanceof Error ? err.message : String(err)}` });
   }
+  return checks;
+}
+
+async function checkUnactedAnswers(ctx: CheckContext): Promise<DoctorCheck[]> {
+  const { config } = ctx;
+  const checks: DoctorCheck[] = [];
 
   // ── Unacted answers (DECISIONS §4 made a loop step rather than a habit) ──
   //
@@ -1138,6 +1285,12 @@ export async function runDoctor(opts: DoctorOptions = {}): Promise<DoctorReport>
   } catch (err) {
     checks.push({ id: "unacted-answers", severity: "error", ok: false, label: "answer log", detail: `answer-log check failed: ${err instanceof Error ? err.message : String(err)}` });
   }
+  return checks;
+}
+
+async function checkSessionEvents(ctx: CheckContext): Promise<DoctorCheck[]> {
+  const { now, config } = ctx;
+  const checks: DoctorCheck[] = [];
 
   // ── Session events: has anything observed this repo? (C0) ────────────────
   //
@@ -1175,6 +1328,12 @@ export async function runDoctor(opts: DoctorOptions = {}): Promise<DoctorReport>
   } catch (err) {
     checks.push({ id: "session-events", severity: "info", ok: true, label: "session events", detail: `session-event check skipped: ${err instanceof Error ? err.message : String(err)}` });
   }
+  return checks;
+}
+
+async function checkScopeRadius(ctx: CheckContext): Promise<DoctorCheck[]> {
+  const { config, runsPayload, runSymbols } = ctx;
+  const checks: DoctorCheck[] = [];
 
   // ── Scope growth, diagnosed rather than just reported (S4) ───────────────
   //
@@ -1230,6 +1389,12 @@ export async function runDoctor(opts: DoctorOptions = {}): Promise<DoctorReport>
       checks.push({ id: "scope-radius", severity: "info", ok: true, label: "scope growth vs the graph", detail: `skipped: ${err instanceof Error ? err.message : String(err)}` });
     }
   }
+  return checks;
+}
+
+async function checkDesignAlignment(ctx: CheckContext): Promise<DoctorCheck[]> {
+  const { cwd, config } = ctx;
+  const checks: DoctorCheck[] = [];
 
   // ── Design alignment (DESIGN-STANDARD contract v0) ─────────────────────────
   // Only in a project with a design/ folder: a project that has not adopted the standard is not
@@ -1243,8 +1408,44 @@ export async function runDoctor(opts: DoctorOptions = {}): Promise<DoctorReport>
       checks.push({ id: "design-parse", severity: "error", ok: false, label: "design: files parse", detail: err instanceof Error ? err.message : String(err) });
     }
   }
+  return checks;
+}
 
-  const tiered = applyTiers(checks, opts.ownerLayer ?? config.ownerLayer ?? false);
+/** Report order is this list's order. */
+const CHECKS: ReadonlyArray<(ctx: CheckContext) => DoctorCheck[] | Promise<DoctorCheck[]>> = [
+  checkClaudeMd,
+  checkContextBudget,
+  checkWorktreeIsolation,
+  checkAgentsSymlink,
+  checkForkedStandards,
+  checkContract,
+  checkAuditFreshness,
+  checkGraphFreshness,
+  checkE2ePresence,
+  checkLocalHooks,
+  checkDocDrift,
+  checkSymbolDrift,
+  checkLayerPins,
+  checkSkills,
+  checkRunLedger,
+  checkLoopHygiene,
+  checkUnactedAnswers,
+  checkSessionEvents,
+  checkScopeRadius,
+  checkDesignAlignment,
+];
+
+/**
+ * Run the mechanical-tier checks against the host at `cwd`. Pure reads + stats; no model, no writes.
+ * Deterministic when `now` is injected. Returns a report whose `ok` is false only on an error-severity
+ * failure, so the CLI can exit nonzero on a broken kit while still surfacing what's merely due.
+ */
+export async function runDoctor(opts: DoctorOptions = {}): Promise<DoctorReport> {
+  const ctx = await checkContext(opts);
+  const checks: DoctorCheck[] = [];
+  for (const check of CHECKS) checks.push(...(await check(ctx)));
+
+  const tiered = applyTiers(checks, opts.ownerLayer ?? ctx.config.ownerLayer ?? false);
   const ok = !tiered.some((c) => !c.ok && !c.silenced && c.severity === "error");
   return { ok, checks: tiered };
 }
