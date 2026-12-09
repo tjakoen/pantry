@@ -120,3 +120,10 @@ describe("answer log diagnostics reach CLI callers", () => {
     }
   }, 20_000);
 });
+
+describe("--port=", () => {
+  test("a non-numeric value falls back to the default instead of NaN", () => {
+    expect(parseArgs(["serve", "--port=abc"]).port).toBe(4400);
+    expect(parseArgs(["serve", "--port=4500"]).port).toBe(4500);
+  });
+});

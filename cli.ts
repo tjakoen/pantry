@@ -95,7 +95,7 @@ export function parseArgs(argv: string[]): { cmd: string; rest: string[]; port: 
     // unconditionally turned `--preview --force` into the target "--force", which then failed
     // loopback validation and reported a bad preview while the flag it actually ate went unmentioned.
     if (a === "--port" || a === "-p") { const v = nextValue(args, i); if (v !== undefined) { port = numberFlag(v, port); i++; } continue; }
-    if (a.startsWith("--port=")) { port = Number(a.slice("--port=".length)); continue; }
+    if (a.startsWith("--port=")) { port = numberFlag(a.slice("--port=".length), port); continue; }
     if (a === "--force" || a === "-f") { force = true; continue; }
     if (a === "--kit") { kit = true; continue; }
     if (a === "--preview") { const v = nextValue(args, i); if (v !== undefined) { preview = v; i++; } continue; }

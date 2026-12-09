@@ -15,8 +15,8 @@
     for (const [k, attr, key] of KEYS) {
       const v = pref?.[k] || null;
       if (v === html.getAttribute(attr)) continue;
-      try { v ? localStorage.setItem(key, v) : localStorage.removeItem(key); } catch {}
-      v ? html.setAttribute(attr, v) : html.removeAttribute(attr);
+      try { if (v) localStorage.setItem(key, v); else localStorage.removeItem(key); } catch { /* storage blocked: the attribute below still applies */ }
+      if (v) html.setAttribute(attr, v); else html.removeAttribute(attr);
     }
     const name = html.getAttribute("data-theme") || "sourdough";
     document.querySelectorAll("[data-theme-name]").forEach((el) => { el.textContent = name; });

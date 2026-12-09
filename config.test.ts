@@ -485,3 +485,22 @@ describe("loadPantryConfig — the hygiene lines", () => {
     expect((await loadPantryConfig(root)).hygiene).toEqual(DEFAULT_HYGIENE);
   });
 });
+
+describe("a malformed host config names its file", () => {
+  test("invalid JSON says which file and why", async () => {
+    const root = await host({ "pantry.config.json": "{ nope" });
+    await expect(loadPantryConfig(root)).rejects.toThrow(/pantry\.config\.json is not valid JSON.*pantry\.config\.json/);
+  });
+  test("a wrong type names the key and the file", async () => {
+    const root = await host({ "pantry.config.json": JSON.stringify({ plansDir: 5 }) });
+    await expect(loadPantryConfig(root)).rejects.toThrow(/pantry\.config\.json.*"plansDir" must be a string/);
+  });
+  test("docsDirs must be an array of strings", async () => {
+    const root = await host({ "pantry.config.json": JSON.stringify({ docsDirs: "docs" }) });
+    await expect(loadPantryConfig(root)).rejects.toThrow(/pantry\.config\.json.*"docsDirs" must be an array of strings/);
+  });
+  test("a config that is not an object is refused", async () => {
+    const root = await host({ "pantry.config.json": "[]" });
+    await expect(loadPantryConfig(root)).rejects.toThrow(/must be an object/);
+  });
+});

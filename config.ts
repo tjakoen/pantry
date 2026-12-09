@@ -218,12 +218,38 @@ async function readConfig(cwd: string): Promise<PantryConfig> {
     const file = join(cwd, name);
     if (existsSync(file)) {
       const mod = await import(file);
-      return (mod.default ?? mod.config ?? {}) as PantryConfig;
+      return validateConfig(mod.default ?? mod.config ?? {}, file);
     }
   }
   const jsonFile = join(cwd, "pantry.config.json");
-  if (existsSync(jsonFile)) return JSON.parse(await Bun.file(jsonFile).text()) as PantryConfig;
+  if (existsSync(jsonFile)) {
+    let parsed: unknown;
+    try { parsed = JSON.parse(await Bun.file(jsonFile).text()); } catch (e) {
+      throw new Error(`pantry.config.json is not valid JSON: ${jsonFile}: ${e instanceof Error ? e.message : String(e)}`, { cause: e });
+    }
+    return validateConfig(parsed, jsonFile);
+  }
   return {};
+}
+
+const STRING_KEYS = ["projectName", "plansDir", "graphDir", "decisionsDir", "answersLog", "sessionsLog", "artifactsDir", "runsDir", "previewTarget", "previewCommand", "previewCommandCwd", "toursDir", "standardsSource"] as const;
+
+/** A host config is data a person typed, and it used to be cast straight to PantryConfig, so a wrong
+ *  type failed deep inside isAbsolute or .map with no hint of which file or key. Check the shapes the
+ *  loader relies on and name the file and the key when one is wrong. */
+function validateConfig(raw: unknown, file: string): PantryConfig {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) throw new Error(`${file}: the config must be an object`);
+  const c = raw as Record<string, unknown>;
+  for (const k of STRING_KEYS) {
+    if (k in c && c[k] !== undefined && typeof c[k] !== "string") throw new Error(`${file}: "${k}" must be a string, got ${typeof c[k]}`);
+  }
+  if ("docsDirs" in c && !(Array.isArray(c.docsDirs) && c.docsDirs.every((d) => typeof d === "string"))) {
+    throw new Error(`${file}: "docsDirs" must be an array of strings`);
+  }
+  if ("surfaces" in c && (typeof c.surfaces !== "object" || c.surfaces === null || Array.isArray(c.surfaces))) {
+    throw new Error(`${file}: "surfaces" must be an object of booleans`);
+  }
+  return c as PantryConfig;
 }
 
 /** Load + resolve the host config. `cwd` is the host project root (default process.cwd()). */

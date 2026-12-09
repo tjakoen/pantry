@@ -3,7 +3,6 @@ import { type MillCollection } from "@tjakoen/mill/serve.ts";
 import { escapeHtml } from "@tjakoen/mill/core/engine.ts";
 import { type ResolvedPantryConfig, type PantrySurfaces } from "./config.ts";
 import { type DoctorReport, type DoctorCheck } from "./doctor.ts";
-import { nav } from "./chrome.ts";
 
 export const MEMBERS = [
   { name: "BATCH", role: "The no-build, server-rendered hypermedia substrate.", href: "/docs/batch", status: "built" },
