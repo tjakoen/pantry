@@ -164,6 +164,28 @@ export async function checkPantryDeps(opts: { cwd?: string; layersRoot?: string 
   return checkDeps(pins, available);
 }
 
+/** How long the standards pin may trail the canon before it counts as stale. */
+export const PIN_MAX_DAYS = 30;
+
+/** Days between the commit the standards dependency is pinned to and the canon's origin/main, read
+ *  from a sibling checkout. Null when there is no pin, no checkout, or git cannot answer: the age is
+ *  then unknown, and unknown is not stale. Offline, so it is as fresh as the last fetch. */
+export async function standardsPinAge(cwd: string, layersRoot = dirname(cwd)): Promise<{ sha: string; days: number } | null> {
+  let sha: string | undefined;
+  try {
+    const json = JSON.parse(await Bun.file(join(cwd, "package.json")).text()) as { dependencies?: Record<string, string> };
+    sha = /tjakoen\.github\.io#([0-9a-f]{7,40})$/.exec(json.dependencies?.["tjakoen.github.io"] ?? "")?.[1];
+  } catch { return null; }
+  const canon = join(layersRoot, "tjakoen.github.io");
+  if (!sha || !existsSync(canon)) return null;
+  const at = (ref: string): number | null => {
+    const r = Bun.spawnSync(["git", "-C", canon, "show", "-s", "--format=%ct", ref, "--"], { stderr: "ignore" });
+    return r.exitCode === 0 ? Number(r.stdout.toString().trim()) : null;
+  };
+  const pinned = at(sha), head = at("origin/main");
+  return pinned === null || head === null ? null : { sha, days: Math.max(0, Math.floor((head - pinned) / 86_400)) };
+}
+
 // Plain-text report for a terminal / CI log — same posture as formatDriftReport: no backticks, no ANSI
 // (color is a UI signal, not stdout). One line per pin; the tail is a count + OK/DRIFT.
 export function formatDepsReport(report: DepsReport): string {

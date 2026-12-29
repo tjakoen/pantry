@@ -20,7 +20,7 @@ import { parseFrontmatter } from "@tjakoen/mill/core/frontmatter.ts";
 import { loadDesign, checkAlignment } from "./design.ts";
 import { loadPantryConfig, type ResolvedPantryConfig } from "./config.ts";
 import { checkPantryDrift, checkPantrySymbolDrift, usesMergedGraph } from "./drift.ts";
-import { checkPantryDeps } from "./deps.ts";
+import { checkPantryDeps, PIN_MAX_DAYS, standardsPinAge } from "./deps.ts";
 import { listSkills } from "./skills.ts";
 import { checkHookDrift } from "./hooks.ts";
 import { buildRunsPayload, type RunsPayload } from "./runs.ts";
@@ -983,6 +983,11 @@ async function checkLayerPins(ctx: CheckContext): Promise<DoctorCheck[]> {
       }
     } catch (err) {
       checks.push({ id: "deps-drift", severity: "info", ok: true, label: "layer pins", detail: `deps check skipped: ${err instanceof Error ? err.message : String(err)}` });
+    }
+    const pin = await standardsPinAge(cwd, opts.layersRoot);
+    if (pin) {
+      const ok = pin.days <= PIN_MAX_DAYS;
+      checks.push({ id: "standards-pin-age", severity: "warn", ok, label: "standards pin current", detail: `pinned at ${pin.sha}, ${pin.days} day(s) behind the canon${ok ? "" : " — run deps:refresh"}` });
     }
   }
   return checks;

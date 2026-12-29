@@ -10,6 +10,7 @@ import {
   parsePinned,
   compareVersions,
   checkDeps,
+  standardsPinAge,
   readPins,
   resolveLayerVersions,
   checkPantryDeps,
@@ -155,4 +156,21 @@ describe("formatDepsReport", () => {
     const out = formatDepsReport(checkDeps({ "@tjakoen/proof": "^0.1.2" }, { "@tjakoen/proof": "0.1.2" }));
     expect(out.trim().endsWith("OK")).toBe(true);
   });
+});
+
+test("the standards pin age is the gap to origin/main, and unknown without a pin or a checkout", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pantry-pin-"));
+  const canon = join(root, "tjakoen.github.io"), host = join(root, "host");
+  await mkdir(canon); await mkdir(host);
+  const git = (args: string[], date?: string) => Bun.spawnSync(["git", "-C", canon, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args],
+    { env: { ...process.env, ...(date ? { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } : {}) } }).stdout.toString().trim();
+  git(["init", "-q"]);
+  git(["commit", "-q", "--allow-empty", "-m", "a"], "2026-01-01T00:00:00Z");
+  const sha = git(["rev-parse", "--short", "HEAD"]);
+  git(["commit", "-q", "--allow-empty", "-m", "b"], "2026-03-02T00:00:00Z");
+  git(["update-ref", "refs/remotes/origin/main", "HEAD"]);
+  expect(await standardsPinAge(host)).toBeNull();
+  await Bun.write(join(host, "package.json"), JSON.stringify({ dependencies: { "tjakoen.github.io": `github:tjakoen/tjakoen.github.io#${sha}` } }));
+  expect(await standardsPinAge(host)).toEqual({ sha, days: 60 });
+  expect(await standardsPinAge(host, host)).toBeNull();
 });

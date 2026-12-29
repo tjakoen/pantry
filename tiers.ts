@@ -55,6 +55,7 @@ export const CHECK_TIERS: Record<string, DoctorTier> = {
   "graphify-freshness": 3,
   "doc-symbol-drift": 3,
   "deps-drift": 3,
+  "standards-pin-age": 3,
   "e2e-presence": 3,
   "scope-radius": 3,
 };
