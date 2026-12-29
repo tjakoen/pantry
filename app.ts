@@ -12,7 +12,14 @@ import { bunRuntime } from "@tjakoen/batch/platform/bun-runtime.ts";
 import { makeStatic } from "@tjakoen/batch/http/static.ts";
 import { createStyleBundle } from "@tjakoen/batch/assets/style-bundle.ts";
 import { createStream } from "@tjakoen/batch/http/stream.ts";
+import { refuseNonLoopbackBrowser, requireJson } from "./loopback-guard.ts";
 import { createSessionDoor } from "./session-door.ts";
+
+/** The parts of a GRAIN manifest the observe text reads; without them it throws until the report expires. */
+function isManifestShape(m: unknown): boolean {
+  const x = m as { actions?: unknown; targets?: unknown; inView?: unknown } | null | undefined;
+  return !!x && Array.isArray(x.actions) && Array.isArray(x.targets) && typeof x.inView === "object" && x.inView !== null;
+}
 import { createMillRoutes, dirSource, type ContentSource, type MillCollection } from "@tjakoen/mill/serve.ts";
 import { escapeHtml } from "@tjakoen/mill/core/engine.ts";
 import { renderGrainDocument } from "@tjakoen/mill/adapters/grain/grain-adapter.ts";
@@ -604,12 +611,16 @@ export function createPantryHandler(opts: PantryOptions) {
       return new Response(await sessionClientJs(), { headers: { "Content-Type": "text/javascript" } });
     if (path.startsWith("/_session/")) {
       if (!isLoopbackRequest(clientAddress)) return new Response("Session control is loopback only", { status: 403 });
+      // A loopback socket is not proof of a loopback caller: any open tab can reach this port. What is
+      // reported here is read back to an agent, so a foreign page must not be able to write it.
+      const foreign = refuseNonLoopbackBrowser(req) ?? (req.method === "POST" ? requireJson(req) : null);
+      if (foreign) return foreign;
       if (path === "/_session/observe" && req.method === "GET") return new Response(sessionDoor.observe(), { headers: { "Content-Type": "text/plain; charset=utf-8" } });
       if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
       const body = await req.json().catch(() => null) as Record<string, unknown> | null;
       if (!body || typeof body !== "object") return new Response("Bad JSON", { status: 400 });
       if (path === "/_session/report") {
-        if (typeof body.client !== "string" || typeof body.url !== "string" || !body.manifest || !Array.isArray(body.links))
+        if (typeof body.client !== "string" || typeof body.url !== "string" || !isManifestShape(body.manifest) || !Array.isArray(body.links))
           return new Response("A report carries client, url, manifest and links", { status: 400 });
         sessionDoor.report(body as never);
         return new Response(null, { status: 204 });

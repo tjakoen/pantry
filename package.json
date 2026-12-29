@@ -66,6 +66,7 @@
     "hooks.ts",
     "hub.ts",
     "loopback-guard.ts",
+    "hub-ensure.ts",
     "hub-home.ts",
     "hygiene.ts",
     "init.ts",

@@ -958,5 +958,13 @@ describe("session control routes", () => {
     expect(refused.status).toBe(409);
     expect(await refused.text()).toContain("- to: plan:pantry-app (/plans/plan/pantry-app)");
     expect((await handler(post("/_session/report", { client: "x" }), local)).status).toBe(400);
+
+    // A page on another site: a foreign Origin, or the preflight-free text/plain POST.
+    const from = (headers: Record<string, string>) =>
+      new Request("http://localhost/_session/report", { method: "POST", headers, body: JSON.stringify(report) });
+    expect((await handler(from({ "Content-Type": "application/json", Origin: "https://evil.example" }), local)).status).toBe(403);
+    expect((await handler(from({ "Content-Type": "text/plain" }), local)).status).toBe(415);
+    const rebound = new Request("http://localhost/_session/observe", { headers: { Host: "evil.example:4400" } });
+    expect((await handler(rebound, local)).status).toBe(403);
   });
 });
