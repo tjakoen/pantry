@@ -108,6 +108,8 @@ export function createSessionDoor(send: MoveSink, now: () => number = Date.now) 
 
   return {
     report(r: Omit<WindowReport, "at"> & { focused?: boolean }): void {
+      // The key is chosen by the client, so dead windows are dropped or the map only ever grows.
+      for (const [id, old] of reports) if (now() - old.at >= REPORT_TTL_MS && id !== r.client) reports.delete(id);
       const prev = reports.get(r.client);
       // A heartbeat keeps a window alive without making it the watched one; a load or focus does.
       const at = r.focused === false && prev ? prev.at : now();

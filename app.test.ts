@@ -968,3 +968,16 @@ describe("session control routes", () => {
     expect((await handler(rebound, local)).status).toBe(403);
   });
 });
+
+describe("requests the handler refuses before routing", () => {
+  const handler = createPantryHandler({ plansDir: EXAMPLE, config: configWith() });
+  test("a rebound Host cannot read, and a loopback one can", async () => {
+    expect((await handler(new Request("http://x/llms.txt", { headers: { host: "evil.example:4401" } }))).status).toBe(403);
+    expect((await handler(new Request("http://x/pantry.css", { headers: { host: "app.localhost:4401" } }))).status).toBe(200);
+  });
+  test("a malformed escape is a 400, not a 500", async () => {
+    for (const path of ["/decisions/%zz", "/runs/%zz", "/fonts/%zz"]) {
+      expect((await handler(new Request(`http://x${path}`))).status).toBe(400);
+    }
+  });
+});

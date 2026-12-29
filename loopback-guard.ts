@@ -6,6 +6,18 @@
 // client or curl sends no Origin at all, so a missing Origin passes; a present one must be loopback.
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
+const LOOPBACK_ADDRESS = /^(127\.|::1$|::ffff:127\.)/;
+
+/** Is this socket address on this machine? A missing address is NOT local: that caller cannot be told
+ *  apart, and an unanswerable security question does not default to yes. */
+export function isLoopbackRequest(address: string | null | undefined, _env: Record<string, string | undefined> = process.env): boolean {
+  return !!address && LOOPBACK_ADDRESS.test(address);
+}
+
+/** Loopback by name, *.localhost included: browsers resolve those to this machine. */
+function isLoopbackHost(name: string): boolean {
+  return LOOPBACK_HOSTS.has(name) || name.endsWith(".localhost");
+}
 
 /** True for http(s)://127.0.0.1, localhost or [::1], any port. */
 export function isLoopbackOrigin(origin: string): boolean {
@@ -22,8 +34,14 @@ function hostName(host: string): string {
 export function refuseNonLoopbackBrowser(req: Request, env: Record<string, string | undefined> = process.env): Response | null {
   const origin = req.headers.get("origin");
   if (origin !== null && !isLoopbackOrigin(origin)) return new Response("origin not allowed", { status: 403 });
+  return refuseForeignHost(req, env);
+}
+
+/** The DNS-rebinding half alone, for every request including reads: a page whose own name has been
+ *  pointed at 127.0.0.1 sends no Origin on a GET, but it cannot hide its Host. */
+export function refuseForeignHost(req: Request, env: Record<string, string | undefined> = process.env): Response | null {
   const host = req.headers.get("host");
-  if (host && !env.PANTRY_HOST && !LOOPBACK_HOSTS.has(hostName(host))) return new Response("host not allowed", { status: 403 });
+  if (host && !env.PANTRY_HOST && !isLoopbackHost(hostName(host))) return new Response("host not allowed", { status: 403 });
   return null;
 }
 

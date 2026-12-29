@@ -12,7 +12,7 @@ import { bunRuntime } from "@tjakoen/batch/platform/bun-runtime.ts";
 import { makeStatic } from "@tjakoen/batch/http/static.ts";
 import { createStyleBundle } from "@tjakoen/batch/assets/style-bundle.ts";
 import { createStream } from "@tjakoen/batch/http/stream.ts";
-import { refuseNonLoopbackBrowser, requireJson } from "./loopback-guard.ts";
+import { refuseForeignHost, refuseNonLoopbackBrowser, requireJson } from "./loopback-guard.ts";
 import { createSessionDoor } from "./session-door.ts";
 
 /** The parts of a GRAIN manifest the observe text reads; without them it throws until the report expires. */
@@ -545,6 +545,8 @@ export function createPantryHandler(opts: PantryOptions) {
   // "not one of mine" so the caller decides what that means: a 404 with the proxy off, and a pass to
   // the target with it on.
   const pantryRoutes = async (path: string, url: URL, req: Request, clientAddress: string | null): Promise<Response | null> => {
+    // Several routes decode a segment; a malformed escape is the caller's error, not a 500.
+    if (!decodable(path)) return new Response("Bad request path", { status: 400 });
     // --- the answer write-back (P2): the one route that writes the answer log (PANTRY also writes claim
     // files, plan cards and the theme choice, but none through a browser page except the hub's guarded
     // routes). Every bound on it is here, in one place, rather than spread across
@@ -687,9 +689,9 @@ export function createPantryHandler(opts: PantryOptions) {
     // that joins these rows to the plan board is C1; until then this is the record and nothing else.
     if (surfaces.control && path === "/sessions.json") {
       // Loopback only, the same rule the answer WRITE takes, and for a read this time: a row names
-      // the operator's home directory, every session id and every file a session wrote. Bun.serve is
-      // started without a hostname, which binds every interface, so without this the surface is on
-      // the LAN. The plan said this must be loopback only; a sentence in a plan binds nothing.
+      // the operator's home directory, every session id and every file a session wrote. servePantry
+      // binds 127.0.0.1, but PANTRY_HOST opens other interfaces, and this surface stays loopback even
+      // then. The plan said this must be loopback only; a sentence in a plan binds nothing.
       if (!isLoopbackRequest(clientAddress)) {
         return Response.json({ error: "The session log is readable from this machine only." }, { status: 403 });
       }
@@ -904,6 +906,9 @@ ${body}`));
   };
 
   return async (req: Request, server?: PantryServer): Promise<Response> => {
+    // Every request, reads included: a rebound page would otherwise read plans, sessions and reports.
+    const rebound = refuseForeignHost(req);
+    if (rebound) return rebound;
     const url = new URL(req.url);
     const path = url.pathname;
     // Bun hands the server to the fetch handler, and it is the only thing here that knows which
@@ -943,6 +948,10 @@ async function rebasePantryResponse(res: Response, base: string, innerPath: stri
   const headers = new Headers(res.headers);
   headers.delete("content-length");
   return new Response(html, { status: res.status, statusText: res.statusText, headers });
+}
+
+function decodable(path: string): boolean {
+  try { decodeURIComponent(path); return true; } catch { return false; }
 }
 
 // @tjakoen/proof's board.ts emits a plan card's link as the root-absolute `/plan/<id>` whatever

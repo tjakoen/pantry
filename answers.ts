@@ -24,6 +24,7 @@ import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { homedir } from "node:os";
 import { existsSync, lstatSync } from "node:fs";
+import { isLoopbackRequest } from "./loopback-guard.ts";
 
 /** Which surface an answer came from. Not a behaviour switch — it is provenance, so a reader can
  *  tell an answer given while looking at the change from one typed into a chat window. */
@@ -196,19 +197,8 @@ export function normalizeAnswer(input: unknown): AnswerInput {
 // checked on the SOCKET, not on a header: Origin, Referer and X-Forwarded-For are all things a
 // request can simply claim, and the whole point of this check is to believe none of them. IPv4-mapped
 // IPv6 (`::ffff:127.0.0.1`) is the shape Bun reports on a dual-stack listener and is the same machine.
-const LOOPBACK_ADDRESS = /^(?:127\.\d{1,3}\.\d{1,3}\.\d{1,3}|::1|::ffff:127\.\d{1,3}\.\d{1,3}\.\d{1,3})$/;
 
-/**
- * Is this request from this machine?
- *
- * A missing address is NOT treated as local. That case is a caller with no way to tell, and defaulting
- * an unanswerable security question to "yes" is how a dev-only door ends up open in the one deployment
- * nobody modelled. A test that wants the write-back has to say which address it came from, which is
- * the right amount of friction.
- */
-export function isLoopbackRequest(address: string | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
-  return !!address && LOOPBACK_ADDRESS.test(address);
-}
+export { isLoopbackRequest };
 
 /** A sortable, collision-resistant id. The timestamp half is for a human scanning the file; the
  *  random half is because two surfaces can write in the same second. */
