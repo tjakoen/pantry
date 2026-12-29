@@ -679,9 +679,9 @@ ENOENT: no such file or directory, watch '/var/folders/22/9jlqmb2j3r99xxvzhvqmqp
 
       at new FSWatcher (node:fs:33:31)
       at watch (node:fs:300:10)
-      at watchPlans (/Users/tjakoenstolk/Local/Development/bread-repos/pantry/node_modules/@tjakoen/proof/live.ts:84:9)
-      at createPantryHandler (/Users/tjakoenstolk/Local/Development/bread-repos/pantry/app.ts:461:23)
-      at <anonymous> (/Users/tjakoenstolk/Local/Development/bread-repos/pantry/design.test.ts:276:15)
+      at watchPlans (~/Local/Development/bread-repos/pantry/node_modules/@tjakoen/proof/live.ts:84:9)
+      at createPantryHandler (~/Local/Development/bread-repos/pantry/app.ts:461:23)
+      at <anonymous> (~/Local/Development/bread-repos/pantry/design.test.ts:276:15)
 
 (pass) the views > /design.json is the machine twin, and a host without design/ degrades to guidance [6.88ms]
 (pass) the views > an unknown design view is a 404 [6.97ms]
@@ -1152,11 +1152,11 @@ ENOENT: no such file or directory, watch '/var/folders/22/9jlqmb2j3r99xxvzhvqmqp
 
       at new FSWatcher (node:fs:33:31)
       at watch (node:fs:300:10)
-      at watchPlans (/Users/tjakoenstolk/Local/Development/bread-repos/pantry/node_modules/@tjakoen/proof/live.ts:84:9)
+      at watchPlans (~/Local/Development/bread-repos/pantry/node_modules/@tjakoen/proof/live.ts:84:9)
       at createPantryHandler (/var/folders/22/9jlqmb2j3r99xxvzhvqmqpr40000gn/T/pantry-packed-FUDW1S/package/app.ts:461:23)
       at servePantry (/var/folders/22/9jlqmb2j3r99xxvzhvqmqpr40000gn/T/pantry-packed-FUDW1S/package/app.ts:1027:54)
       at servePantryFromCwd (/var/folders/22/9jlqmb2j3r99xxvzhvqmqpr40000gn/T/pantry-packed-FUDW1S/package/app.ts:1045:20)
-      at async <anonymous> (/Users/tjakoenstolk/Local/Development/bread-repos/pantry/tools/package-smoke.test.ts:29:30)
+      at async <anonymous> (~/Local/Development/bread-repos/pantry/tools/package-smoke.test.ts:29:30)
 
 (pass) the packed package runs its CLI and serves the control client [845.48ms]
 

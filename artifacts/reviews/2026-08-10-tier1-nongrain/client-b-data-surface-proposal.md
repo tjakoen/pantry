@@ -1,4 +1,4 @@
-# ph-live web app: data-surface proposal
+# client-b web app: data-surface proposal
 
 Read-only survey for PANTRY's guided-tour proxy. Nothing in this file has been
 applied to the repo. All paths are relative to `apps/web/src` unless noted.

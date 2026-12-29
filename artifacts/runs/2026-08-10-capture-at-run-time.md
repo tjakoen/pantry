@@ -260,7 +260,7 @@ One finding was accepted and deliberately not acted on, below.
 - **The two questions still open on the plan.** The theme leak on a GRAIN target and reviewing a
   deployed URL. P4d did not force either: capture is local by construction, and it injects into
   non-GRAIN targets only, which is the half of the theme question that was already settled.
-- **Nothing was written into ph-live.** The ten proposed attributes are still a proposal, per the
+- **Nothing was written into client-b.** The ten proposed attributes are still a proposal, per the
   owner's call, and the owner has not answered whether to apply them. Not re-asked this run.
 - **Neither repo was pushed.** One commit each, both local.
 

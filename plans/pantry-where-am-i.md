@@ -40,7 +40,7 @@ registered.
 | 3 | Every row renders four counters even when they are zero, so twenty rows carry eighty numbers and most of them are 0. The eye has nothing to land on. | High | stat() in hub-home.ts renders zeros |
 | 4 | "12 items waiting on you" is a total with no items. To see one, he has to open each project in turn. The hub answers how many and never what. | High | header line in hubHomePage |
 | 5 | Out-of-scope writes and drift are shown at the same weight as decisions. They are diagnostics for an agent, not decisions for the owner, and the portfolio row shows 10 of them in loud red. | Medium | stat(..., true) for outOfScope |
-| 6 | Next is the first ready plan, which is often the seeded "Welcome to your plan board" or a plan two months old. It reads as advice and is mostly noise. | Medium | rows for HAU, lakbay-ph, github-native-course-platform |
+| 6 | Next is the first ready plan, which is often the seeded "Welcome to your plan board" or a plan two months old. It reads as advice and is mostly noise. | Medium | rows for HAU, client-a, github-native-course-platform |
 | 7 | There is no sense of threads that are paused rather than abandoned, such as work waiting on a token reset. Paused and dead look the same. | Medium | no state for it in HubSummary |
 | 8 | Only this machine is visible. Work started on the Windows PC or the MacBook Pro does not exist here. | Medium | hub.ts reads one registry |
 | 9 | The page has a single sort and no way to hide the quiet projects, so the eleven rows with nothing to do sit in the same list as the two that matter. | Low | sortRows in hub-home.ts |

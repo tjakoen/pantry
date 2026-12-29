@@ -24,7 +24,7 @@ touched:
   - pantry/package.json
   - pantry/bun.lock
   - pantry/artifacts/runs/2026-08-10-tier1-nongrain.md
-  - pantry/artifacts/reviews/2026-08-10-tier1-nongrain/ph-live-data-surface-proposal.md
+  - pantry/artifacts/reviews/2026-08-10-tier1-nongrain/client-b-data-surface-proposal.md
   - tjakoen.github.io/plans/pantry-review-layer.md
   - tjakoen.github.io/plans/decisions/answers.jsonl
   - tjakoen.github.io/content/tours/review-tier1-nongrain.md
@@ -64,8 +64,8 @@ a GRAIN host that mounts CRUMB itself, so every claim about "any project" was un
 PANTRY at a plain Next 15.5 production build that has never heard of CRUMB, GRAIN or PANTRY, and walks
 a three-step review on it.
 
-The owner settled the target before any of it was built: ph-live is the real project, and nothing is
-to be written into it yet. So the proof is a fixture and the attribute diff for ph-live is handed over
+The owner settled the target before any of it was built: client-b is the real project, and nothing is
+to be written into it yet. So the proof is a fixture and the attribute diff for client-b is handed over
 rather than committed.
 
 ## What was built
@@ -106,7 +106,7 @@ then navigated a real route change and landed on the refund badge with a six pix
 then moved to the total line without a reload. The decision card rendered both asks and the composed
 prompt, and PANTRY's injected client read it back as data.
 
-Evidence: `artifacts/reviews/2026-08-10-tier1-nongrain/` (three screenshots and the ph-live proposal).
+Evidence: `artifacts/reviews/2026-08-10-tier1-nongrain/` (three screenshots and the client-b proposal).
 
 **A measurement trap worth writing down, because it reads exactly like a broken lamp.** A headless
 browser session that has lost its display surface stops ticking CSS transitions, and the lamp's size,
@@ -198,7 +198,7 @@ had two walks and two reviews in it already, and a capture harness needs a brows
 first thing in this plan that would make PANTRY need to know how to run a project rather than read one.
 The plan's own cost section names that as the line to watch.
 
-**Nothing was written into ph-live.** That was the owner's call and it is the right one; the attribute
+**Nothing was written into client-b.** That was the owner's call and it is the right one; the attribute
 diff is a proposal, below.
 
 ## What needs human eyes
@@ -206,7 +206,7 @@ diff is a proposal, below.
 **Walk `content/tours/review-tier1-nongrain.md` against the fixture, and answer its two questions.**
 They are the ones this run cannot answer for itself: whether lighting an element by name reads as more
 useful than a screenshot would have, and whether sprinkling `data-surface` into a real app's markup is
-a price worth paying. Both steer whether the ph-live diff is worth applying at all. Start the fixture
+a price worth paying. Both steer whether the client-b diff is worth applying at all. Start the fixture
 with `PORT=5210 bun run start` in `/tmp/tier1-proof` (rebuild with `bun run build` if the machine has
 been restarted), then `bun ../pantry/cli.ts serve --port 4400 --preview http://localhost:5210` from the
 portfolio.
@@ -217,8 +217,8 @@ automation wedges on the review shell's same-origin iframe, so the control canno
 its exact POST path has been run verbatim and lands answers correctly, but the button itself has never
 been pressed by anything. One click closes it.
 
-**The ph-live attribute proposal wants a yes or a no.** Ten attributes with file and line in
-`artifacts/reviews/2026-08-10-tier1-nongrain/ph-live-data-surface-proposal.md`, plus the route to walk
+**The client-b attribute proposal wants a yes or a no.** Ten attributes with file and line in
+`artifacts/reviews/2026-08-10-tier1-nongrain/client-b-data-surface-proposal.md`, plus the route to walk
 first (the create-event wizard's media step, which runs against a local production build with no auth
 and no backend) and two traps: the app already carries its own `data-tour` convention for a different
 tour engine, and its most-reused component is exactly the wrong place for a shared address.

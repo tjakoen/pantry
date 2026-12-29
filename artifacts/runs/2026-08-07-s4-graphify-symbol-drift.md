@@ -116,7 +116,7 @@ confirmed by stashing the entire diff and re-running: 232 pass / the same 3 fail
 
 ```
 $ bun cli.ts graph merge
-siblings root: /Users/tjakoenstolk/Local/Development/bread-repos
+siblings root: ~/Local/Development/bread-repos
 repos found (7): batch, bread, grain, greenroom, pantry, project, tjakoen.github.io
 merged -> 4735 nodes, 7571 edges
 written to .../pantry/graphify-out/merged-graph.json

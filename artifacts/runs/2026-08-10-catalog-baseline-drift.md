@@ -188,7 +188,7 @@ $ cd pantry && bun cli.ts doctor    # this report on disk
 [ok  ] CLAUDE.md present: found
 [ok  ] AGENTS.md symlink: symlink to CLAUDE.md
 [ok  ] forked standards: none — standards referenced by URL
-[ok  ] plans/ present: /Users/tjakoenstolk/Local/Development/bread-repos/pantry/plans
+[ok  ] plans/ present: ~/Local/Development/bread-repos/pantry/plans
 [ok  ] pantry.config present: found
 [info] audit freshness: no AUDIT.md runbook in this repo
 [warn] graphify freshness: graph built from c4f86611, code moved since — run graphify update .

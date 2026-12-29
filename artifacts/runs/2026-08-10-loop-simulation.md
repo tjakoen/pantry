@@ -41,7 +41,7 @@ commit was made, no push was made.
 
 ```
 $ bun ../pantry/cli.ts answers
-log: /Users/tjakoenstolk/Local/Development/bread-repos/tjakoen.github.io/plans/decisions/answers.jsonl
+log: ~/Local/Development/bread-repos/tjakoen.github.io/plans/decisions/answers.jsonl
 
 Nothing unread.
 
@@ -50,11 +50,11 @@ topics p4d-capture-server, p4d-record-pressed, p4d-tier1-walked, p4-target,
 p4-tour-verified, review-pantry-preview-proxy#next-piece,
 review-pantry-preview-proxy#prefix-name, tours-walked, answer-log-home]
 
-$ cd pantry && bun cli.ts doctor /Users/tjakoenstolk/Local/Development/bread-repos/tjakoen.github.io
+$ cd pantry && bun cli.ts doctor ~/Local/Development/bread-repos/tjakoen.github.io
 [ok  ] CLAUDE.md present: found
 [ok  ] AGENTS.md symlink: symlink to CLAUDE.md
 [ok  ] forked standards: none — standards referenced by URL
-[ok  ] plans/ present: /Users/tjakoenstolk/Local/Development/bread-repos/pantry/plans
+[ok  ] plans/ present: ~/Local/Development/bread-repos/pantry/plans
 [ok  ] pantry.config present: found
 [info] audit freshness: no AUDIT.md runbook in this repo
 [warn] graphify freshness: graph built from c4f86611, code moved since — run graphify update .
@@ -62,9 +62,9 @@ $ cd pantry && bun cli.ts doctor /Users/tjakoenstolk/Local/Development/bread-rep
 [ok  ] doc links resolve: 19 pages, 0 problems
 [info] doc symbols resolve: 19 pages, 7 unresolved identifiers (merged estate graph)
 [warn] layer pins current: 3 behind: grain 0.1.12<0.1.19, mill 0.2.0<0.2.1, proof 0.1.2<0.1.3 — run deps:refresh
-[info] skills mounted: standards package has no skill-shaped standards (pin predates when: keys) — /Users/tjakoenstolk/Local/Development/bread-repos/pantry/node_modules/tjakoen.github.io/standards
+[info] skills mounted: standards package has no skill-shaped standards (pin predates when: keys) — ~/Local/Development/bread-repos/pantry/node_modules/tjakoen.github.io/standards
 [warn] run ledger: 2 of 13 run reports missing evidence: 2026-08-07-s3b-run-ledger (touched outside the declared scope: app.ts, app.test.ts, drift.test.ts, init.test.ts, retrieval.test.ts, skills.test.ts), 2026-08-07-s4-graphify-symbol-drift (touched outside the declared scope: app.ts, app.test.ts, init.test.ts, retrieval.test.ts, skills.test.ts)
-[info] answer log: no answer log yet — one appears at /Users/tjakoenstolk/Local/Development/bread-repos/pantry/plans/decisions/answers.jsonl the first time a question is answered (DECISIONS §4)
+[info] answer log: no answer log yet — one appears at ~/Local/Development/bread-repos/pantry/plans/decisions/answers.jsonl the first time a question is answered (DECISIONS §4)
 [info] scope growth vs the graph: 11 growth files across 2 reports, all inside the declared scope's blast radius — ask the graph before declaring
 15 checks, 0 failing, 4 due
 OK
@@ -76,13 +76,13 @@ $ bun ../pantry/cli.ts capture review-tier1-nongrain --preview http://localhost:
 [capture] http://localhost:5210 is not answering. Starting: bunx next start -p 5210
 [capture] target is up.
 [pantry] preview proxy ON: http://localhost:5210 served at / · PANTRY's own surfaces at /__pantry/
-[pantry] tours served at /__pantry/crumb from /Users/tjakoenstolk/Local/Development/bread-repos/tjakoen.github.io/content/tours · injected into pages that do not run CRUMB themselves
+[pantry] tours served at /__pantry/crumb from ~/Local/Development/bread-repos/tjakoen.github.io/content/tours · injected into pages that do not run CRUMB themselves
 [capture] PANTRY on http://localhost:58736, proxying http://localhost:5210
 [capture] 1/3 page:tickets: ok
 [capture] 2/3 ticket:refund-state: ok
 [capture] 3/3 ticket:total: ok
 Captured 3 steps, all resolved.
-Evidence: /Users/tjakoenstolk/Local/Development/bread-repos/tjakoen.github.io/artifacts/reviews/sim-loop-2026-08-10
+Evidence: ~/Local/Development/bread-repos/tjakoen.github.io/artifacts/reviews/sim-loop-2026-08-10
 $ echo EXIT_CODE=$?
 EXIT_CODE=0
 
@@ -90,7 +90,7 @@ $ bun cli.ts doctor    # pantry against itself, run after this report was first 
 [ok  ] CLAUDE.md present: found
 [ok  ] AGENTS.md symlink: symlink to CLAUDE.md
 [ok  ] forked standards: none — standards referenced by URL
-[ok  ] plans/ present: /Users/tjakoenstolk/Local/Development/bread-repos/pantry/plans
+[ok  ] plans/ present: ~/Local/Development/bread-repos/pantry/plans
 [ok  ] pantry.config present: found
 [info] audit freshness: no AUDIT.md runbook in this repo
 [warn] graphify freshness: graph built from c4f86611, code moved since — run graphify update .
@@ -98,9 +98,9 @@ $ bun cli.ts doctor    # pantry against itself, run after this report was first 
 [ok  ] doc links resolve: 19 pages, 0 problems
 [info] doc symbols resolve: 19 pages, 7 unresolved identifiers (merged estate graph)
 [warn] layer pins current: 3 behind: grain 0.1.12<0.1.19, mill 0.2.0<0.2.1, proof 0.1.2<0.1.3 — run deps:refresh
-[info] skills mounted: standards package has no skill-shaped standards (pin predates when: keys) — /Users/tjakoenstolk/Local/Development/bread-repos/pantry/node_modules/tjakoen.github.io/standards
+[info] skills mounted: standards package has no skill-shaped standards (pin predates when: keys) — ~/Local/Development/bread-repos/pantry/node_modules/tjakoen.github.io/standards
 [warn] run ledger: 3 of 14 run reports missing evidence: 2026-08-10-loop-simulation (no 'Gate output' section), 2026-08-07-s3b-run-ledger (touched outside the declared scope: app.ts, app.test.ts, drift.test.ts, init.test.ts, retrieval.test.ts, skills.test.ts), and 1 more
-[info] answer log: no answer log yet — one appears at /Users/tjakoenstolk/Local/Development/bread-repos/pantry/plans/decisions/answers.jsonl the first time a question is answered (DECISIONS §4)
+[info] answer log: no answer log yet — one appears at ~/Local/Development/bread-repos/pantry/plans/decisions/answers.jsonl the first time a question is answered (DECISIONS §4)
 [info] scope growth vs the graph: 11 growth files across 2 reports, all inside the declared scope's blast radius — ask the graph before declaring
 15 checks, 0 failing, 4 due
 OK
@@ -120,7 +120,7 @@ $ bun cli.ts doctor    # re-run after the heading fix
 [ok  ] CLAUDE.md present: found
 [ok  ] AGENTS.md symlink: symlink to CLAUDE.md
 [ok  ] forked standards: none — standards referenced by URL
-[ok  ] plans/ present: /Users/tjakoenstolk/Local/Development/bread-repos/pantry/plans
+[ok  ] plans/ present: ~/Local/Development/bread-repos/pantry/plans
 [ok  ] pantry.config present: found
 [info] audit freshness: no AUDIT.md runbook in this repo
 [warn] graphify freshness: graph built from c4f86611, code moved since — run graphify update .
@@ -128,20 +128,20 @@ $ bun cli.ts doctor    # re-run after the heading fix
 [ok  ] doc links resolve: 19 pages, 0 problems
 [info] doc symbols resolve: 19 pages, 7 unresolved identifiers (merged estate graph)
 [warn] layer pins current: 3 behind: grain 0.1.12<0.1.19, mill 0.2.0<0.2.1, proof 0.1.2<0.1.3 — run deps:refresh
-[info] skills mounted: standards package has no skill-shaped standards (pin predates when: keys) — /Users/tjakoenstolk/Local/Development/bread-repos/pantry/node_modules/tjakoen.github.io/standards
+[info] skills mounted: standards package has no skill-shaped standards (pin predates when: keys) — ~/Local/Development/bread-repos/pantry/node_modules/tjakoen.github.io/standards
 [warn] run ledger: 2 of 14 run reports missing evidence: 2026-08-07-s3b-run-ledger (touched outside the declared scope: app.ts, app.test.ts, drift.test.ts, init.test.ts, retrieval.test.ts, skills.test.ts), 2026-08-07-s4-graphify-symbol-drift (touched outside the declared scope: app.ts, app.test.ts, init.test.ts, retrieval.test.ts, skills.test.ts)
-[info] answer log: no answer log yet — one appears at /Users/tjakoenstolk/Local/Development/bread-repos/pantry/plans/decisions/answers.jsonl the first time a question is answered (DECISIONS §4)
+[info] answer log: no answer log yet — one appears at ~/Local/Development/bread-repos/pantry/plans/decisions/answers.jsonl the first time a question is answered (DECISIONS §4)
 [info] scope growth vs the graph: 11 growth files across 2 reports, all inside the declared scope's blast radius — ask the graph before declaring
 15 checks, 0 failing, 4 due
 OK
 $ echo EXIT_CODE=$?
 EXIT_CODE=0
 
-$ bun cli.ts doctor /Users/tjakoenstolk/Local/Development/bread-repos/tjakoen.github.io    # re-run against the portfolio
+$ bun cli.ts doctor ~/Local/Development/bread-repos/tjakoen.github.io    # re-run against the portfolio
 [ok  ] CLAUDE.md present: found
 [ok  ] AGENTS.md symlink: symlink to CLAUDE.md
 [ok  ] forked standards: none — standards referenced by URL
-[ok  ] plans/ present: /Users/tjakoenstolk/Local/Development/bread-repos/pantry/plans
+[ok  ] plans/ present: ~/Local/Development/bread-repos/pantry/plans
 [ok  ] pantry.config present: found
 [info] audit freshness: no AUDIT.md runbook in this repo
 [warn] graphify freshness: graph built from c4f86611, code moved since — run graphify update .
@@ -149,9 +149,9 @@ $ bun cli.ts doctor /Users/tjakoenstolk/Local/Development/bread-repos/tjakoen.gi
 [ok  ] doc links resolve: 19 pages, 0 problems
 [info] doc symbols resolve: 19 pages, 7 unresolved identifiers (merged estate graph)
 [warn] layer pins current: 3 behind: grain 0.1.12<0.1.19, mill 0.2.0<0.2.1, proof 0.1.2<0.1.3 — run deps:refresh
-[info] skills mounted: standards package has no skill-shaped standards (pin predates when: keys) — /Users/tjakoenstolk/Local/Development/bread-repos/pantry/node_modules/tjakoen.github.io/standards
+[info] skills mounted: standards package has no skill-shaped standards (pin predates when: keys) — ~/Local/Development/bread-repos/pantry/node_modules/tjakoen.github.io/standards
 [warn] run ledger: 2 of 14 run reports missing evidence: 2026-08-07-s3b-run-ledger (touched outside the declared scope: app.ts, app.test.ts, drift.test.ts, init.test.ts, retrieval.test.ts, skills.test.ts), 2026-08-07-s4-graphify-symbol-drift (touched outside the declared scope: app.ts, app.test.ts, init.test.ts, retrieval.test.ts, skills.test.ts)
-[info] answer log: no answer log yet — one appears at /Users/tjakoenstolk/Local/Development/bread-repos/pantry/plans/decisions/answers.jsonl the first time a question is answered (DECISIONS §4)
+[info] answer log: no answer log yet — one appears at ~/Local/Development/bread-repos/pantry/plans/decisions/answers.jsonl the first time a question is answered (DECISIONS §4)
 [info] scope growth vs the graph: 11 growth files across 2 reports, all inside the declared scope's blast radius — ask the graph before declaring
 15 checks, 0 failing, 4 due
 OK

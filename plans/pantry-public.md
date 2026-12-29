@@ -74,7 +74,7 @@ Hardcoded paths and project names:
 - No absolute owner paths in shipped source. sessions.test.ts:147 uses a synthetic /Users/x path.
 - .oxlintrc.json:17 ignores nimbalyst-local/, a folder from the owner's other tool.
 - PLAN.md:49 names the course-platform workflow.
-- artifacts/runs/ holds 10 committed run reports with /Users/tjakoenstolk/Local/Development/... paths and Nimbalyst references (2026-08-07-s3b-run-ledger.md:65, 2026-08-10-handoff-nudge.md:179-231, 2026-08-10-harness-section-other-repos.md:10-117, and seven more). These are the biggest leak in the tree.
+- artifacts/runs/ holds 10 committed run reports with ~/Local/Development/... paths and Nimbalyst references (2026-08-07-s3b-run-ledger.md:65, 2026-08-10-handoff-nudge.md:179-231, 2026-08-10-harness-section-other-repos.md:10-117, and seven more). These are the biggest leak in the tree.
 - Port 4400 and ~/.pantry are PANTRY's own defaults, overridable with PANTRY_HOME; not coupling.
 
 Career Team, Edge, private repos:
@@ -111,7 +111,7 @@ What broke or surprised:
 leaks are in content, not metadata: 12 commits add the run reports above, carrying absolute home
 paths and Nimbalyst names, and 29 diff lines across history contain the home path.
 
-A scrub would need git filter-repo over artifacts/runs/ (drop it, or replace /Users/tjakoenstolk
+A scrub would need git filter-repo over artifacts/runs/ (drop it, or replace ~
 with ~), plus .oxlintrc.json and PLAN.md:49, then a force-push and every worktree and clone
 re-made. The open branches (charming-noyce, happy-haibt, sleepy-wilbur) and PR #4 would all need
 rebasing onto the rewritten history.

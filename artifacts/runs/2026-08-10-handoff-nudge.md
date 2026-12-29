@@ -176,7 +176,7 @@ the "already toured this turn" case the trigger is written to skip.
 
 ```
 $ bun ../pantry/cli.ts answers
-log: /Users/tjakoenstolk/Local/Development/bread-repos/tjakoen.github.io/plans/decisions/answers.jsonl
+log: ~/Local/Development/bread-repos/tjakoen.github.io/plans/decisions/answers.jsonl
 
 Nothing unread.
 
@@ -218,7 +218,7 @@ $ cd pantry && bun cli.ts doctor    # this report on disk
 [ok  ] CLAUDE.md present: found
 [ok  ] AGENTS.md symlink: symlink to CLAUDE.md
 [ok  ] forked standards: none — standards referenced by URL
-[ok  ] plans/ present: /Users/tjakoenstolk/Local/Development/bread-repos/pantry/plans
+[ok  ] plans/ present: ~/Local/Development/bread-repos/pantry/plans
 [ok  ] pantry.config present: found
 [info] audit freshness: no AUDIT.md runbook in this repo
 [warn] graphify freshness: graph built from c4f86611, code moved since — run graphify update .
@@ -226,9 +226,9 @@ $ cd pantry && bun cli.ts doctor    # this report on disk
 [ok  ] doc links resolve: 19 pages, 0 problems
 [info] doc symbols resolve: 19 pages, 7 unresolved identifiers (merged estate graph)
 [warn] layer pins current: 3 behind: grain 0.1.12<0.1.19, mill 0.2.0<0.2.1, proof 0.1.2<0.1.3 — run deps:refresh
-[info] skills mounted: standards package has no skill-shaped standards (pin predates when: keys) — /Users/tjakoenstolk/Local/Development/bread-repos/pantry/node_modules/tjakoen.github.io/standards
+[info] skills mounted: standards package has no skill-shaped standards (pin predates when: keys) — ~/Local/Development/bread-repos/pantry/node_modules/tjakoen.github.io/standards
 [warn] run ledger: 2 of 15 run reports missing evidence: 2026-08-07-s3b-run-ledger (touched outside the declared scope: app.ts, app.test.ts, drift.test.ts, init.test.ts, retrieval.test.ts, skills.test.ts), 2026-08-07-s4-graphify-symbol-drift (touched outside the declared scope: app.ts, app.test.ts, init.test.ts, retrieval.test.ts, skills.test.ts)
-[info] answer log: no answer log yet — one appears at /Users/tjakoenstolk/Local/Development/bread-repos/pantry/plans/decisions/answers.jsonl the first time a question is answered (DECISIONS §4)
+[info] answer log: no answer log yet — one appears at ~/Local/Development/bread-repos/pantry/plans/decisions/answers.jsonl the first time a question is answered (DECISIONS §4)
 [info] scope growth vs the graph: 11 growth files across 2 reports, all inside the declared scope's blast radius — ask the graph before declaring
 15 checks, 0 failing, 4 due
 OK
@@ -253,7 +253,7 @@ in the handoff.
 - **Nothing was pushed.** 3 unpushed in the portfolio and 4 in pantry, and the push is the owner's
   call, named as blocked in the handoff this run started from. It was not re-asked.
 - **P4e did not move, and no phase of `plans/pantry-review-layer.md` moved.** The attribute diff for
-  ph-live is handed over rather than applied, on the owner's own instruction, and the answer log
+  client-b is handed over rather than applied, on the owner's own instruction, and the answer log
   still records that the Tier 1 tour has never been walked by a human and PANTRY's Record button has
   never been pressed. Both are the owner's to change. No new phase was invented for this work either,
   because a Stop-hook nudge is not a phase of the review layer.

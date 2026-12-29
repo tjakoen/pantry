@@ -62,7 +62,7 @@ $ bun cli.ts doctor
 [ok  ] CLAUDE.md present: found
 [ok  ] AGENTS.md symlink: symlink to CLAUDE.md
 [ok  ] forked standards: none — standards referenced by URL
-[ok  ] plans/ present: /Users/tjakoenstolk/Local/Development/bread-repos/pantry/plans
+[ok  ] plans/ present: ~/Local/Development/bread-repos/pantry/plans
 [ok  ] pantry.config present: found
 [info] audit freshness: no AUDIT.md runbook in this repo
 [ok  ] graphify freshness: graph 27 days old

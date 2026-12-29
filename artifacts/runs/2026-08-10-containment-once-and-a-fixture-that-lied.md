@@ -219,7 +219,7 @@ would have produced one of those results.
 - **The two questions still open on the plan.** The theme leak on a GRAIN target and reviewing a
   deployed URL. Neither was forced by this work: nothing here touches the proxy, the injection or
   the review shell.
-- **Nothing was written into ph-live.** The ten proposed attributes are still a proposal, per the
+- **Nothing was written into client-b.** The ten proposed attributes are still a proposal, per the
   owner's call. Not re-asked this run.
 - **Neither repo was pushed.** Two commits each now, all four local.
 - **The four doctor items still due in pantry**, all pre-existing and unchanged: graphify freshness,
