@@ -10,7 +10,7 @@
         "@tjakoen/grain": "^0.1.49",
         "@tjakoen/mill": "^0.4.4",
         "@tjakoen/proof": "^0.1.5",
-        "tjakoen.github.io": "github:tjakoen/tjakoen.github.io#aa9334d",
+        "tjakoen.github.io": "github:tjakoen/tjakoen.github.io#8047a41",
       },
       "devDependencies": {
         "@playwright/test": "^1.61.1",
@@ -77,13 +77,15 @@
 
     "fsevents": ["fsevents@2.3.2", "", { "os": "darwin" }, "sha512-xiqMQR4xAeHTuB9uWm+fFRcIOgKBMiOBP+eXiyT7jsgVCq1bkVygt00oASowB7EdtpOHaaPgKt812P9ab+DDKA=="],
 
+    "highlight.js": ["highlight.js@11.13.0", "", {}, "sha512-eyn4tCkC3kKevzvqd8cCxa2q32BRvWj9unB3+4X+2O1JYYuet+bOcKi5eSmnj/T4efffovvinVoYZa0qO/PgQw=="],
+
     "oxlint": ["oxlint@1.77.0", "", { "optionalDependencies": { "@oxlint/binding-android-arm-eabi": "1.77.0", "@oxlint/binding-android-arm64": "1.77.0", "@oxlint/binding-darwin-arm64": "1.77.0", "@oxlint/binding-darwin-x64": "1.77.0", "@oxlint/binding-freebsd-x64": "1.77.0", "@oxlint/binding-linux-arm-gnueabihf": "1.77.0", "@oxlint/binding-linux-arm-musleabihf": "1.77.0", "@oxlint/binding-linux-arm64-gnu": "1.77.0", "@oxlint/binding-linux-arm64-musl": "1.77.0", "@oxlint/binding-linux-ppc64-gnu": "1.77.0", "@oxlint/binding-linux-riscv64-gnu": "1.77.0", "@oxlint/binding-linux-riscv64-musl": "1.77.0", "@oxlint/binding-linux-s390x-gnu": "1.77.0", "@oxlint/binding-linux-x64-gnu": "1.77.0", "@oxlint/binding-linux-x64-musl": "1.77.0", "@oxlint/binding-openharmony-arm64": "1.77.0", "@oxlint/binding-win32-arm64-msvc": "1.77.0", "@oxlint/binding-win32-ia32-msvc": "1.77.0", "@oxlint/binding-win32-x64-msvc": "1.77.0" }, "peerDependencies": { "oxlint-tsgolint": ">=7.0.2001", "vite-plus": "*" }, "optionalPeers": ["oxlint-tsgolint", "vite-plus"], "bin": { "oxlint": "bin/oxlint" } }, "sha512-qnGh8XJHaQ0dprrDXNQZgS0FgjI6v+V3+X8DwmaV++5Aamy6jGKfDdQ1TUvhUxtmKFAbEf4/WeO5QZX+5WSngg=="],
 
     "playwright": ["playwright@1.62.0", "", { "dependencies": { "playwright-core": "1.62.0" }, "optionalDependencies": { "fsevents": "2.3.2" }, "bin": { "playwright": "cli.js" } }, "sha512-Z14dG305dgaLu6foB1TXQagFiW8JfSUIUaUuPaKQ6NtBPKF1P/qXcqfh6c6K/icPqdy37JmjbiBXf6JNg6Sylw=="],
 
     "playwright-core": ["playwright-core@1.62.0", "", { "bin": { "playwright-core": "cli.js" } }, "sha512-nsNRyq0r2zsG8AcRHWknc9QRA5XCueC7gWMrs+Gx2tlZn9hcl8zudfh00lhJPY1DE7NmZ6bDsT9g2yey8mXljA=="],
 
-    "tjakoen.github.io": ["tjakoen.github.io@github:tjakoen/tjakoen.github.io#aa9334d", { "dependencies": { "@tjakoen/batch": "^0.2.0", "@tjakoen/crumb": "^0.1.9", "@tjakoen/grain": "^0.1.19", "@tjakoen/mill": "^0.2.1", "@tjakoen/proof": "^0.1.3" } }, "tjakoen-tjakoen.github.io-aa9334d", "sha512-mfc9kz885wIpIVKok01BCsF4H+op+1FCoeeVCM0CFK3JpVA2pCXtJS0Al3G6q/3IbpyJG7xoUx1vZne3b5tjgQ=="],
+    "tjakoen.github.io": ["tjakoen.github.io@github:tjakoen/tjakoen.github.io#8047a41", { "dependencies": { "@tjakoen/batch": "^0.4.0", "@tjakoen/crumb": "^0.1.11", "@tjakoen/grain": "^0.1.49", "@tjakoen/mill": "^0.4.4", "@tjakoen/proof": "^0.1.5", "highlight.js": "^11.12.0" } }, "tjakoen-tjakoen.github.io-8047a41", "sha512-IsXoD/k3gpqpRzmrAi0tUtE0nkzsyUAdo43mTPA4BvOH4KyK2h9tpuRcNgoekhd00SXAClbqrl2rVsCVGe4YJw=="],
 
     "typescript": ["typescript@5.9.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
 
@@ -99,22 +101,16 @@
 
     "@tjakoen/proof/@tjakoen/mill": ["@tjakoen/mill@0.2.1", "", { "dependencies": { "@tjakoen/grain": "^0.1.8" } }, "sha512-jY3r1jjlXRaRsPeqOKQAtyFEHrSSDBkJCOYZ3C4vQI4FOrBrDqmGU0XspVTd8Sdo+DGAWfrsDPkLTqOS6HQzvw=="],
 
-    "tjakoen.github.io/@tjakoen/batch": ["@tjakoen/batch@0.2.0", "", {}, "sha512-D+tt5Kdo1SZPBjJf3JsN2/wTDHmsnCB6v/Dl5Ltwr81pJW5wF0JiTsYc5o1bfGkuQPFva5PJ2YY/rtJ5AyJz4g=="],
+    "tjakoen.github.io/@tjakoen/batch": ["@tjakoen/batch@0.4.0", "", { "peerDependencies": { "@playwright/test": ">=1.40.0" }, "optionalPeers": ["@playwright/test"] }, "sha512-lM61kSKtXESn2cKcd6Q5IyhGQB9wqavN5GKdb6HQ3+e7jVZz/oMwmHzoqaVzv4l3zW7pc8VL70w0ysRAvEYPbg=="],
 
-    "tjakoen.github.io/@tjakoen/crumb": ["@tjakoen/crumb@0.1.9", "", { "dependencies": { "@tjakoen/grain": "^0.1.8", "@tjakoen/mill": "^0.2.0" }, "bin": { "crumb": "cli.ts" } }, "sha512-4YblA8FNlD9qbvSG1osYHSUkI766nESc2cUvReDTem2BZF/2+KctWK/QIkQKCcIItG4zMLTYI3XzDjO3C38ZUg=="],
-
-    "tjakoen.github.io/@tjakoen/grain": ["@tjakoen/grain@0.1.19", "", {}, "sha512-+Q2jKIO24INW/G5+SFpqC+969jSmunDvhCjwLYgxK0NwOUjooscJFwo6+xQmiP2xCa6X8271VIYR3Aj0qEPYQA=="],
-
-    "tjakoen.github.io/@tjakoen/mill": ["@tjakoen/mill@0.2.1", "", { "dependencies": { "@tjakoen/grain": "^0.1.8" } }, "sha512-jY3r1jjlXRaRsPeqOKQAtyFEHrSSDBkJCOYZ3C4vQI4FOrBrDqmGU0XspVTd8Sdo+DGAWfrsDPkLTqOS6HQzvw=="],
-
-    "tjakoen.github.io/@tjakoen/proof": ["@tjakoen/proof@0.1.3", "", { "dependencies": { "@tjakoen/grain": "^0.1.8", "@tjakoen/mill": "^0.2.0" }, "bin": { "proof": "cli.ts" } }, "sha512-7bSHbp+iBM9AXTWOLKZcqfaBdz/rmWpurpnAjO9K7N0BtC5Wk5nXmOCw+JZBlH9B5GLxohzLw1eZMU6wEfq5yg=="],
+    "tjakoen.github.io/@tjakoen/crumb": ["@tjakoen/crumb@0.1.11", "", { "dependencies": { "@tjakoen/grain": "^0.1.8", "@tjakoen/mill": "^0.2.0" }, "bin": { "crumb": "cli.ts" } }, "sha512-+T8fz+OtVm7cnK+R7P5UAqtJlGIDbUdfoFcoeWvv+hTKsiBDpshyVegDoXkfPy2ieQO5LkGq2zRAD8dhzvqYvg=="],
 
     "@tjakoen/crumb/@tjakoen/mill/@tjakoen/grain": ["@tjakoen/grain@0.1.19", "", {}, "sha512-+Q2jKIO24INW/G5+SFpqC+969jSmunDvhCjwLYgxK0NwOUjooscJFwo6+xQmiP2xCa6X8271VIYR3Aj0qEPYQA=="],
 
     "@tjakoen/proof/@tjakoen/mill/@tjakoen/grain": ["@tjakoen/grain@0.1.19", "", {}, "sha512-+Q2jKIO24INW/G5+SFpqC+969jSmunDvhCjwLYgxK0NwOUjooscJFwo6+xQmiP2xCa6X8271VIYR3Aj0qEPYQA=="],
 
-    "tjakoen.github.io/@tjakoen/crumb/@tjakoen/grain": ["@tjakoen/grain@0.1.12", "", {}, "sha512-zgtx5eSjYfnlQcqyt8ACyZtoIpQYHB57ecb9MSwmxBtII1AEz5GbzbWgRcO5NUlvrQVb3gzdrzV4+5KesVdrjA=="],
+    "tjakoen.github.io/@tjakoen/crumb/@tjakoen/mill": ["@tjakoen/mill@0.2.1", "", { "dependencies": { "@tjakoen/grain": "^0.1.8" } }, "sha512-jY3r1jjlXRaRsPeqOKQAtyFEHrSSDBkJCOYZ3C4vQI4FOrBrDqmGU0XspVTd8Sdo+DGAWfrsDPkLTqOS6HQzvw=="],
 
-    "tjakoen.github.io/@tjakoen/crumb/@tjakoen/mill": ["@tjakoen/mill@0.2.0", "", { "dependencies": { "@tjakoen/grain": "^0.1.8" } }, "sha512-0MGtXnzXCcpKHCcO57shIHPiM796xdXsCroD79eC9pLp3+aLdlVdcWuJyMwOpqQZpX1P+BZOw3y3z4kCHWFbZw=="],
+    "tjakoen.github.io/@tjakoen/crumb/@tjakoen/mill/@tjakoen/grain": ["@tjakoen/grain@0.1.19", "", {}, "sha512-+Q2jKIO24INW/G5+SFpqC+969jSmunDvhCjwLYgxK0NwOUjooscJFwo6+xQmiP2xCa6X8271VIYR3Aj0qEPYQA=="],
   }
 }
