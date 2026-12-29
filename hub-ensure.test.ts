@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { appLink, ensureHub, hubFilePath, hubUrl, openPantry, probeHealth, readHubFile } from "./hub-ensure.ts";
+import { appLink, ensureHub, hubFilePath, hubUrl, openPantry, portTaken, probeHealth, readHubFile, rotateLog, safePage } from "./hub-ensure.ts";
 import { runHub, writeRegistry } from "./hub.ts";
 
 const home = () => mkdtempSync(join(tmpdir(), "pantry-ensure-"));
@@ -22,14 +22,14 @@ describe("pantry hub ensure", () => {
     const env = { PANTRY_HOME: home() };
     writeRegistry({ hubPort: 4977, projects: [] }, join(env.PANTRY_HOME, "projects.json"));
     let calls = 0;
-    const r = await ensureHub(env, { probe: async () => (++calls > 2 ? { ok: true } : null), start: () => 1234, sleep: noSleep });
+    const r = await ensureHub(env, { probe: async () => (++calls > 2 ? { ok: true } : null), taken: async () => false, start: () => 1234, sleep: noSleep });
     expect(r).toEqual({ state: "started", port: 4977, pid: 1234 });
     expect(readHubFile(join(env.PANTRY_HOME, "hub.json"))).toMatchObject({ port: 4977, pid: 1234 });
   });
 
   test("reports failure when the started hub never answers", async () => {
     const env = { PANTRY_HOME: home() };
-    const r = await ensureHub(env, { probe: async () => null, start: () => 9, sleep: noSleep, waitMs: 5 });
+    const r = await ensureHub(env, { probe: async () => null, taken: async () => false, start: () => 9, sleep: noSleep, waitMs: 5 });
     expect(r.state).toBe("failed");
   });
 });
@@ -90,4 +90,36 @@ describe("openPantry in the background", () => {
   test("keeps the page in a foreground link", () => {
     expect(appLink("site", "/plans")).toBe("pantry://project/site?to=%2Fplans");
   });
+});
+
+describe("a hub that holds its port but does not answer", () => {
+  test("is reported unhealthy and neither replaced nor recorded over", async () => {
+    const env = { PANTRY_HOME: home() };
+    let started = 0;
+    const r = await ensureHub(env, { probe: async () => null, taken: async () => true, start: () => ++started });
+    expect(r.state).toBe("unhealthy");
+    expect(started).toBe(0);
+    expect(readHubFile(hubFilePath(env))).toBeNull();
+  });
+
+  test("portTaken sees a listener, and rotateLog keeps one previous log", async () => {
+    const server = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() {} } });
+    expect(await portTaken(server.port)).toBe(true);
+    server.stop(true);
+    expect(await portTaken(server.port)).toBe(false);
+
+    const log = join(home(), "hub.log");
+    writeFileSync(log, "0123456789");
+    rotateLog(log, 100);
+    expect(existsSync(`${log}.1`)).toBe(false);
+    rotateLog(log, 5);
+    expect(existsSync(log)).toBe(false);
+    expect(readFileSync(`${log}.1`, "utf8")).toBe("0123456789");
+  });
+});
+
+test("an open target a URL parser would send off-host is dropped", () => {
+  expect(safePage("/plans")).toBe("/plans");
+  expect(safePage("/\\evil.example/x")).toBeUndefined();
+  expect(safePage("//evil.example/x")).toBeUndefined();
 });

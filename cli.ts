@@ -152,7 +152,7 @@ async function main() {
   if (cmd === "hub" && rest[0] === "ensure") {
     const { ensureHub } = await import("./hub-ensure.ts");
     const r = await ensureHub();
-    if (r.state === "failed") { console.error(`pantry hub ensure: ${r.reason}`); process.exit(1); }
+    if (r.state === "failed" || r.state === "unhealthy") { console.error(`pantry hub ensure: ${r.reason}`); process.exit(1); }
     console.log(`PANTRY hub ${r.state} on http://localhost:${r.port}/${r.pid ? ` (pid ${r.pid})` : ""}`);
     return;
   }

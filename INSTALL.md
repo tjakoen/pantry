@@ -35,6 +35,11 @@ Both ways end at the same hub on port 4400, a plain Bun process on your machine.
    *pantry open* then brings the app onto the current project, or opens the browser when the app is
    not installed.
 
+   A hub that holds its port but does not answer is reported as unhealthy and left in place, so
+   restart it yourself. The hub restarts a project server that stays silent for five minutes. Both
+   the hub and each project server answer only requests addressed to this machine, unless
+   *PANTRY_HOST* is set.
+
 ## Using it from the Claude desktop app
 
 The Code tab of the Claude desktop app runs Claude Code, so it reads the same MCP registration:

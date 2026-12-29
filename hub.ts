@@ -13,12 +13,12 @@
 // The registry is a plain JSON file, `~/.pantry/projects.json` by default (PANTRY_HOME overrides).
 // Paths in it are absolute paths on this machine.
 
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { PANTRY_PREFIX } from "./preview.ts";
-import { isLoopbackOrigin, refuseNonLoopbackBrowser } from "./loopback-guard.ts";
+import { isLoopbackOrigin, refuseForeignHost, refuseNonLoopbackBrowser } from "./loopback-guard.ts";
 
 export interface HubProject { name: string; path: string; port: number }
 /** sync: optional. A folder another tool keeps in sync across machines; see hub-sync.ts. */
@@ -38,7 +38,10 @@ export function readRegistry(file = registryPath()): Registry {
 
 export function writeRegistry(reg: Registry, file = registryPath()): void {
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify(reg, null, 2) + "\n");
+  // Written whole and renamed into place, so a running hub never reads half a file.
+  const tmp = `${file}.${process.pid}.tmp`;
+  writeFileSync(tmp, JSON.stringify(reg, null, 2) + "\n");
+  renameSync(tmp, file);
 }
 
 /** Add a project, or return the existing entry when its path is already registered. The port is
@@ -111,6 +114,17 @@ async function probe(port: number): Promise<Probe> {
   return { up: false, base: "" };
 }
 
+const WATCH_EVERY_MS = 60_000;
+export const WATCH_FAILURES = 5;
+
+/** Count a child's failed probes in a row; true once it has been silent long enough to restart. Five
+ *  minutes, because a heavily loaded machine misses single probes and must not be restarted for it. */
+export function hungAfter(failures: Map<string, number>, name: string, up: boolean): boolean {
+  const n = up ? 0 : (failures.get(name) ?? 0) + 1;
+  failures.set(name, n >= WATCH_FAILURES ? 0 : n);
+  return n >= WATCH_FAILURES;
+}
+
 /** Run the hub: one child per project, restarted with a backoff, plus the health endpoints. */
 export async function runHub(opts: { file?: string; cli?: string } = {}) {
   const file = opts.file ?? registryPath();
@@ -143,13 +157,12 @@ export async function runHub(opts: { file?: string; cli?: string } = {}) {
   // Re-read the registry every few seconds so `pantry register` takes effect without a restart.
   let reg = readRegistry(file);
   const sync = () => {
-    reg = readRegistry(file);
+    // A hand-broken registry keeps the last good one instead of throwing out of the timer.
+    try { reg = readRegistry(file); } catch (err) { console.warn(`[pantry hub] ${file} is unreadable, keeping the last good copy: ${err}`); }
     const wanted = new Set(reg.projects.map((p) => p.name));
     for (const [name, c] of children) if (!wanted.has(name)) { c.proc?.kill(); children.delete(name); }
     for (const p of reg.projects) if (!children.has(p.name)) start(p);
   };
-  sync();
-  setInterval(sync, 5000);
 
   // With a sync folder configured, write this machine's state every five minutes. writeState skips
   // the write unless something changed or the daily heartbeat is due.
@@ -175,6 +188,8 @@ export async function runHub(opts: { file?: string; cli?: string } = {}) {
     // project's brief and claim log to the LAN. PANTRY_HOST opts in when that is wanted.
     hostname: Bun.env.PANTRY_HOST ?? "127.0.0.1",
     async fetch(req) {
+      const rebound = refuseForeignHost(req);
+      if (rebound) return rebound;
       const url = new URL(req.url);
       if (url.pathname === "/mcp") {
         const { handleMcpRequest } = await import("./mcp.ts");
@@ -194,7 +209,9 @@ export async function runHub(opts: { file?: string; cli?: string } = {}) {
         const projects = await Promise.all(reg.projects.map(status));
         const { hubRows } = await import("./hub-home.ts");
         const needsYou = (await hubRows(projects, 0)).reduce((n, r) => n + (r.summary?.waiting ?? 0), 0);
-        return Response.json({ ok: true, service: "pantry-hub", pid: process.pid, needsYou, projects });
+        const cpu = process.cpuUsage();
+        const cpuSeconds = Math.round((cpu.user + cpu.system) / 1e6);
+        return Response.json({ ok: true, service: "pantry-hub", pid: process.pid, uptimeSeconds: Math.round(process.uptime()), cpuSeconds, needsYou, projects });
       }
       // The header's project switcher links here, because only the hub knows where each project
       // answers right now (its port, and whether it serves PANTRY at the root or under the prefix).
@@ -227,7 +244,9 @@ export async function runHub(opts: { file?: string; cli?: string } = {}) {
           const probe = await fetch(new URL("/__pantry/pantry.css", base), { signal: AbortSignal.timeout(3000) }).catch(() => null);
           if (probe?.ok) home = pantryHome;
         }
-        const target = to && to.startsWith("/") && !to.startsWith("//") ? new URL(to, base).toString() : home;
+        // Compared by resolved origin: a URL parser reads "/\\host" as "//host".
+        const wanted = to?.startsWith("/") ? new URL(to, base) : null;
+        const target = wanted && wanted.origin === new URL(base).origin ? wanted.toString() : home;
         return Response.redirect(target, 302);
       }
       if (url.pathname === "/report" || url.pathname === "/report.json") {
@@ -320,6 +339,25 @@ export async function runHub(opts: { file?: string; cli?: string } = {}) {
       return new Response("Not found", { status: 404 });
     },
   });
+  // Children start only once the hub holds its port: a second hub dies on the bind above, before it
+  // has spawned a server per project that all fail on ports already taken.
+  sync();
+  setInterval(sync, 5000);
+
+  // A child can stay alive and stop answering. Restarting on exit never notices that, so probe them.
+  const failures = new Map<string, number>();
+  setInterval(async () => {
+    for (const p of reg.projects) {
+      const child = children.get(p.name);
+      if (!child?.proc) continue;
+      const { up } = await probeCached(p.port);
+      if (hungAfter(failures, p.name, up)) {
+        console.warn(`[pantry hub] ${p.name} stopped answering on ${p.port}; restarting it`);
+        child.proc.kill(9);   // a process stuck in a busy loop never runs a SIGTERM handler
+      }
+    }
+  }, WATCH_EVERY_MS);
+
   console.log(`PANTRY hub on ${server.url} serving ${reg.projects.length} project(s) from ${file}`);
   return server;
 }

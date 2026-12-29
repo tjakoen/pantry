@@ -3,7 +3,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { runHub, writeRegistry } from "./hub.ts";
+import { hungAfter, runHub, WATCH_FAILURES, writeRegistry } from "./hub.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "pantry-hub-guard-"));
 const file = join(dir, "hub.json");
@@ -22,4 +22,26 @@ describe("hub POST /launch", () => {
     const res = await fetch(`http://127.0.0.1:${port}/launch`, { method: "POST", headers: { host: "evil.example" } });
     expect(res.status).toBe(403);
   });
+});
+
+describe("hub reads", () => {
+  test("a rebound page's Host is refused on every route", async () => {
+    for (const path of ["/health", "/report.json", "/", "/theme.json"]) {
+      const res = await fetch(`http://127.0.0.1:${port}${path}`, { headers: { host: "evil.example" } });
+      expect(res.status).toBe(403);
+    }
+  });
+  test("/health reports the hub's own CPU time", async () => {
+    const body = await (await fetch(`http://127.0.0.1:${port}/health`)).json() as { cpuSeconds: number; uptimeSeconds: number };
+    expect(typeof body.cpuSeconds).toBe("number");
+    expect(typeof body.uptimeSeconds).toBe("number");
+  });
+});
+
+test("a child is restarted only after enough silent probes in a row", () => {
+  const seen = new Map<string, number>();
+  for (let i = 1; i < WATCH_FAILURES; i++) expect(hungAfter(seen, "a", false)).toBe(false);
+  expect(hungAfter(seen, "a", true)).toBe(false);
+  for (let i = 1; i < WATCH_FAILURES; i++) expect(hungAfter(seen, "a", false)).toBe(false);
+  expect(hungAfter(seen, "a", false)).toBe(true);
 });

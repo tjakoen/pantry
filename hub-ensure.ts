@@ -6,10 +6,11 @@
 // A hub started some other way still counts as up when its port answers, and
 // ensure then leaves it alone: it never starts a second hub on a port somebody already serves.
 
-import { existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, openSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { homedir } from "node:os";
 import { spawn } from "node:child_process";
+import { connect } from "node:net";
 import { DEFAULT_HUB_PORT, readRegistry, registryPath } from "./hub.ts";
 
 export interface HubFile { port: number; pid: number; startedAt: string }
@@ -57,8 +58,27 @@ export async function probeHealth(port: number, timeoutMs = 1500): Promise<HubHe
   }
 }
 
+/** True when something accepts a connection on the port, whether or not it answers. */
+export function portTaken(port: number, timeoutMs = 1000): Promise<boolean> {
+  return new Promise((resolve) => {
+    const sock = connect({ port, host: "127.0.0.1" });
+    const done = (taken: boolean) => { sock.destroy(); resolve(taken); };
+    sock.setTimeout(timeoutMs, () => done(true));
+    sock.once("connect", () => done(true));
+    sock.once("error", () => done(false));
+  });
+}
+
+const LOG_CAP_BYTES = 5 * 1024 * 1024;
+
+/** Keep one previous log, so a crash loop cannot grow hub.log without limit. */
+export function rotateLog(file: string, cap = LOG_CAP_BYTES): void {
+  if (existsSync(file) && statSync(file).size > cap) renameSync(file, `${file}.1`);
+}
+
 export interface EnsureDeps {
   probe?: (port: number) => Promise<HubHealth | null>;
+  taken?: (port: number) => Promise<boolean>;
   /** Start the hub detached and return its pid. */
   start?: (env: Env) => number;
   sleep?: (ms: number) => Promise<void>;
@@ -68,12 +88,14 @@ export interface EnsureDeps {
 export type EnsureResult =
   | { state: "running"; port: number; pid: number | null }
   | { state: "started"; port: number; pid: number }
+  | { state: "unhealthy"; port: number; pid: number | null; reason: string }
   | { state: "failed"; port: number; pid: number; reason: string };
 
 /** Start the hub as a process that outlives this one: own session, output to hub.log, no stdin. */
 export function startHubDetached(env: Env = process.env): number {
   const home = pantryHome(env);
   mkdirSync(home, { recursive: true });
+  rotateLog(join(home, "hub.log"));
   const log = openSync(join(home, "hub.log"), "a");
   const child = spawn(process.execPath, [join(import.meta.dir, "cli.ts"), "hub"], {
     detached: true, stdio: ["ignore", log, log], env: { ...process.env, ...env },
@@ -88,6 +110,11 @@ export async function ensureHub(env: Env = process.env, deps: EnsureDeps = {}): 
   const port = hubPort(env);
   const up = await probe(port);
   if (up) return { state: "running", port, pid: up.pid ?? readHubFile(hubFilePath(env))?.pid ?? null };
+
+  // Slow or stuck is not down. hub.json keeps naming the process that holds the port.
+  if (await (deps.taken ?? portTaken)(port)) {
+    return { state: "unhealthy", port, pid: readHubFile(hubFilePath(env))?.pid ?? null, reason: `something holds port ${port} but does not answer /health; restart it` };
+  }
 
   const pid = (deps.start ?? startHubDetached)(env);
   writeHubFile({ port, pid, startedAt: new Date().toISOString() }, hubFilePath(env));
@@ -115,7 +142,9 @@ export function appLink(project?: string, to?: string, background = false): stri
 
 /** A page path is root-relative and stays on the project's own host. */
 export function safePage(to: string | null | undefined): string | undefined {
-  return to && to.startsWith("/") && !to.startsWith("//") ? to : undefined;
+  // Resolved, not prefix-matched: a URL parser reads "/\\host" as "//host".
+  const base = "http://pantry.invalid";
+  return to && to.startsWith("/") && new URL(to, base).origin === base ? to : undefined;
 }
 
 /** The hub routes /open/<name> to wherever that project answers right now. */
