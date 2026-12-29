@@ -9,7 +9,7 @@ import { mkdtemp, mkdir, writeFile, symlink, rm, readdir } from "node:fs/promise
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { syncSkills, listSkills, slugFor, renderSkill, resolveCanonDir, formatSkillsSync, formatSkillsList } from "./skills.ts";
+import { syncSkills, listSkills, slugFor, renderSkill, resolveCanonDir, formatSkillsSync, formatSkillsList, rewriteLinks } from "./skills.ts";
 import { runDoctor } from "./doctor.ts";
 import type { ResolvedPantryConfig } from "./config.ts";
 import { DEFAULT_HYGIENE } from "./hygiene.ts";
@@ -341,4 +341,19 @@ test("nothing under .claude/skills is committed by construction", async () => {
   await sync();
   const entries = await readdir(join(host, ".claude", "skills"));
   expect(entries).toContain(".gitignore");
+});
+
+test("sibling links point at the mounted skill, and everything else at the canon online", () => {
+  const map = new Map([["LOOP.md", "loop-standard"]]);
+  const out = rewriteLinks([
+    "[a](LOOP.md) [b](./LOOP.md#gates) [c](README.md) [d](../tools/x.ts) [e](https://example.com) [f](#here)",
+    "```",
+    "[g](LOOP.md)",
+    "```",
+  ].join("\n"), map);
+  expect(out).toContain("[a](../loop-standard/SKILL.md) [b](../loop-standard/SKILL.md#gates)");
+  expect(out).toContain("[c](https://github.com/tjakoen/tjakoen.github.io/blob/main/standards/README.md)");
+  expect(out).toContain("[d](https://github.com/tjakoen/tjakoen.github.io/blob/main/tools/x.ts)");
+  expect(out).toContain("[e](https://example.com) [f](#here)");
+  expect(out).toContain("```\n[g](LOOP.md)\n```");
 });

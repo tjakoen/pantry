@@ -220,7 +220,31 @@ export async function readCanonSkills(canonDir: string): Promise<{ sources: Skil
     unique.push(source);
   }
 
-  return { sources: unique, skipped };
+  const slugByFile = new Map(unique.map((s) => [s.file, s.slug]));
+  return { sources: unique.map((s) => ({ ...s, body: rewriteLinks(s.body, slugByFile) })), skipped };
+}
+
+const CANON_URL = "https://github.com/tjakoen/tjakoen.github.io/blob/main/standards/";
+
+/**
+ * A standard links its siblings as files in standards/, and a mounted skill sits in its own folder,
+ * so those links would all be dead. A link to a standard that is mounted points at its SKILL.md; any
+ * other relative link points at the canon online. Fenced code is left as written.
+ */
+export function rewriteLinks(body: string, slugByFile: Map<string, string>): string {
+  return body
+    .split(/(^(?:```|~~~)[^\n]*\n[\s\S]*?^(?:```|~~~)[ \t]*$)/m)
+    .map((part, i) =>
+      i % 2 === 1
+        ? part
+        : part.replace(/\]\((?![a-z][a-z0-9+.-]*:|#|\/)([^)\s]+)((?:\s+"[^"]*")?)\)/gi, (_m, target: string, title: string) => {
+            const [path, anchor] = target.split(/(?=#)/, 2);
+            const slug = slugByFile.get(path.replace(/^\.\//, ""));
+            const to = slug ? `../${slug}/SKILL.md${anchor ?? ""}` : new URL(target, CANON_URL).toString();
+            return `](${to}${title})`;
+          }),
+    )
+    .join("");
 }
 
 /**
@@ -237,8 +261,7 @@ export function renderSkill(source: SkillSource): string {
     "",
     SENTINEL,
     `> Generated view of \`standards/${source.file}\` in the portfolio canon. Edit it there, not here:`,
-    "> `pantry skills sync` rewrites this file and any local edit is lost. Relative links below",
-    "> resolve from `standards/`.",
+    "> `pantry skills sync` rewrites this file and any local edit is lost.",
     "",
     source.body.replace(/\s+$/, ""),
     "",
