@@ -1,7 +1,7 @@
 {
   "name": "@tjakoen/pantry",
   "version": "0.1.0",
-  "description": "PANTRY — the installable developer-docs + AI cockpit: composes BATCH+GRAIN+MILL+PROOF into one server you bunx into any project.",
+  "description": "PANTRY — the installable developer-docs + AI cockpit: composes BATCH+GRAIN+MILL+PROOF into one server you install into any project.",
   "type": "module",
   "bin": {
     "pantry": "./cli.ts"

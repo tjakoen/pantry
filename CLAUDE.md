@@ -11,7 +11,7 @@ if you change how PANTRY works, update this file in the same change.
 ## What this is
 
 PANTRY is an **app** (not a layer): one server that composes BATCH + GRAIN + MILL + PROOF into a
-cockpit you `bunx` into any host project — the framework docs, the host's own PROOF plan board,
+cockpit you install into any host project — the framework docs, the host's own PROOF plan board,
 `/reference`, `/catalog`, and `/standards`, all addressable in one place. Everything it renders is
 **package-resolved** (`import.meta.resolve`) from the installed deps; surfaces auto-disable when a
 package is absent, they never crash.
